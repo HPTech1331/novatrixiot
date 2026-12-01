@@ -1,13 +1,17 @@
 /**
- * One-shot: init repo (if needed), commit, set SSH remote, push to GitHub.
- * Usage: node scripts/git-setup-push.js
+ * One-shot: init repo (if needed), commit, set remote, push to GitHub.
+ * Usage: npm run git-push
+ *
+ * Prefers HTTPS (works with GitHub credential manager / token).
+ * Override: set GIT_REMOTE=git@github.com:HPTech1331/novatrixiot.git
  */
 const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
 const root = path.join(__dirname, "..");
-const remote = "git@github.com:HPTech1331/novatrixiot.git";
+const remote =
+  process.env.GIT_REMOTE || "https://github.com/HPTech1331/novatrixiot.git";
 const branch = "main";
 
 function run(cmd, args, opts = {}) {
@@ -47,7 +51,10 @@ function main() {
   run("git", ["branch", "-M", branch]);
 
   const remotes = run("git", ["remote"]);
-  const remoteNames = (remotes.stdout || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const remoteNames = (remotes.stdout || "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (remoteNames.includes("origin")) {
     console.log("[git-setup] set-url origin →", remote);
     run("git", ["remote", "set-url", "origin", remote]);
@@ -61,30 +68,38 @@ function main() {
   const dirty = (status.stdout || "").trim();
 
   if (dirty) {
-    const msg = "Update H2 Live Sensors: payload unwrap, clean DB, deploy checks";
+    const msg =
+      process.env.GIT_COMMIT_MSG ||
+      "Update H2 Live Sensors: payload unwrap, clean DB, deploy checks";
     console.log("[git-setup] commit");
-    const commit = run("git", ["commit", "-m", msg], {
-      env: {
-        ...process.env,
-        GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME || "H2 Sensors",
-        GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL || "h2@local",
-        GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME || "H2 Sensors",
-        GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL || "h2@local",
-      },
-    });
-    if (commit.status !== 0) {
-      // maybe nothing to commit after add, or hooks
-      console.error("[git-setup] commit failed or empty");
-    }
+    run(
+      "git",
+      ["commit", "-m", msg],
+      {
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME || "H2 Sensors",
+          GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL || "h2@local",
+          GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME || "H2 Sensors",
+          GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL || "h2@local",
+        },
+      }
+    );
   } else {
     console.log("[git-setup] nothing new to commit");
   }
 
   console.log("[git-setup] push -u origin", branch);
-  const push = run("git", ["push", "-u", "origin", branch]);
+  let push = run("git", ["push", "-u", "origin", branch]);
   if (push.status !== 0) {
-    console.error("[git-setup] push failed — check SSH key: ssh -T git@github.com");
+    console.log("[git-setup] plain push failed — trying --force-with-lease");
+    push = run("git", ["push", "-u", "origin", branch, "--force-with-lease"]);
+  }
+  if (push.status !== 0) {
+    console.error("[git-setup] push failed");
     console.error("Remote:", remote);
+    console.error("Sign in to GitHub in Git Credential Manager, or run:");
+    console.error("  git push -u origin main");
     process.exit(1);
   }
 
