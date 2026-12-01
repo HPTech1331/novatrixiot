@@ -1,0 +1,13 @@
+# Railway — https://railway.app
+# railway up  (after: npm i -g @railway/cli && railway login)
+
+[build]
+builder = "NIXPACKS"
+buildCommand = "npm install --omit=dev"
+
+[deploy]
+startCommand = "npm start"
+healthcheckPath = "/api/health"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5

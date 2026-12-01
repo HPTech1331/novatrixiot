@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>History · H2 Live Sensors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <div class="app history-page">
+    <header class="topbar">
+      <div class="brand">
+        <a class="brand-mark back-mark" href="/" title="Back to live dashboard" aria-label="Back to dashboard">
+          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+            <path d="M19 8L11 16l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </a>
+        <div>
+          <h1>Sensor history</h1>
+          <p class="subtitle">Grouped day by day from saved MQTT readings</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="userLabel" class="user-chip" hidden></span>
+        <a class="btn" href="/">Live dashboard</a>
+        <button id="themeToggle" class="icon-btn" type="button" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        <button id="logoutBtn" class="text-btn logout-btn" type="button">Logout</button>
+      </div>
+    </header>
+
+    <section class="hero-card history-toolbar-card">
+      <div class="history-toolbar">
+        <div class="history-toolbar-main">
+          <div>
+            <span class="label">Day filter</span>
+            <div class="day-filter-row">
+              <select id="dayFilter" class="day-select" aria-label="Filter by day">
+                <option value="all">All days</option>
+              </select>
+              <button id="refreshBtn" class="btn" type="button">Refresh</button>
+            </div>
+          </div>
+          <div class="history-stats">
+            <div>
+              <span class="label">Total readings</span>
+              <div id="totalCount" class="meta-value">0</div>
+            </div>
+            <div>
+              <span class="label">Days shown</span>
+              <div id="dayCount" class="meta-value">0</div>
+            </div>
+            <div>
+              <span class="label">Device</span>
+              <div id="deviceHint" class="meta-value">—</div>
+            </div>
+          </div>
+        </div>
+        <div class="history-toolbar-actions">
+          <button id="clearDbBtn" class="text-btn danger-text" type="button" hidden>Clear database</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="history-card history-page-body">
+      <div id="historyDays" class="history-days">
+        <div class="empty-hint">Loading history…</div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>H2Technology · History</span>
+      <span id="clock"></span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="history.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "name": "h2-live-sensors",
+  "version": "1.0.0",
+  "private": true,
+  "description": "H2 sensor dashboard with login, local DB storage, and MQTT ingest",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "public": "node scripts/public.js",
+    "health": "node scripts/healthcheck.js",
+    "deploy-check": "node scripts/start-prod-check.js",
+    "smoke": "node scripts/smoke-load.js",
+    "git-push": "node scripts/git-setup-push.js",
+    "replay": "node scripts/replay.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "localtunnel": "^2.0.2",
+    "mqtt": "^5.10.1"
+  }
+}

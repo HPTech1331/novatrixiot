@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H2 Live Sensors</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-glow"></div>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28">
+            <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2" opacity="0.35"/>
+            <path d="M10 18c2-6 10-6 12 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="16" cy="12" r="2.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1>H2 Live Sensors</h1>
+          <p class="subtitle">Real-time machine telemetry</p>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span id="userLabel" class="user-chip" hidden></span>
+        <div id="connBadge" class="status-badge offline" title="Live status">
+          <span class="status-dot"></span>
+          <span id="connLabel">Connecting…</span>
+        </div>
+        <button id="themeToggle" class="icon-btn" type="button" title="Toggle theme" aria-label="Toggle theme">◐</button>
+        <button id="logoutBtn" class="text-btn logout-btn" type="button">Logout</button>
+      </div>
+    </header>
+
+    <section class="hero-card">
+      <div class="hero-main">
+        <div class="device-block">
+          <span class="label">Device</span>
+          <div id="deviceName" class="device-name">Waiting…</div>
+          <div id="deviceTopic" class="device-topic">sensors/h2/demo</div>
+        </div>
+        <div class="hero-actions">
+          <div id="statusPill" class="status-pill unknown">
+            <span class="pill-dot"></span>
+            <span id="statusText">No data</span>
+          </div>
+          <div class="hero-btn-stack">
+            <button id="historyBtn" class="btn hero-action-btn" type="button">History</button>
+            <button id="replayBtn" class="btn hero-action-btn" type="button" hidden title="Send valid demo sensor data">Send data</button>
+            <button id="editConfigBtn" class="btn hero-action-btn" type="button">Edit config</button>
+          </div>
+        </div>
+      </div>
+      <div class="hero-meta">
+        <div>
+          <span class="label">Mode</span>
+          <div id="heroMode" class="meta-value">—</div>
+        </div>
+        <div>
+          <span class="label">Last update</span>
+          <div id="lastUpdate" class="meta-value">—</div>
+        </div>
+        <div>
+          <span class="label">Messages</span>
+          <div id="msgCount" class="meta-value">0</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cards" id="valueCards" aria-live="polite">
+      <article class="value-card" data-key="inletTemp">
+        <div class="card-icon temp" aria-hidden="true">IN</div>
+        <div class="card-body">
+          <div class="card-label">Inlet Temp</div>
+          <div class="card-value">
+            <span id="val-inletTemp">—</span><span class="unit">°C</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="outletTemp">
+        <div class="card-icon temp-out" aria-hidden="true">OUT</div>
+        <div class="card-body">
+          <div class="card-label">Outlet Temp</div>
+          <div class="card-value">
+            <span id="val-outletTemp">—</span><span class="unit">°C</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="outletRh">
+        <div class="card-icon rh" aria-hidden="true">RH</div>
+        <div class="card-body">
+          <div class="card-label">Outlet RH</div>
+          <div class="card-value">
+            <span id="val-outletRh">—</span><span class="unit">%</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="curingTime">
+        <div class="card-icon time" aria-hidden="true">⏱</div>
+        <div class="card-body">
+          <div class="card-label">Curing Time</div>
+          <div class="card-value">
+            <span id="val-curingTime">—</span><span class="unit">min</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="compressorRpm">
+        <div class="card-icon rpm" aria-hidden="true">RPM</div>
+        <div class="card-body">
+          <div class="card-label">Compressor RPM</div>
+          <div class="card-value">
+            <span id="val-compressorRpm">—</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="compressorStatus">
+        <div class="card-icon status" aria-hidden="true">●</div>
+        <div class="card-body">
+          <div class="card-label">Compressor Status</div>
+          <div class="card-value">
+            <span id="val-compressorStatus">—</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="damperPosition">
+        <div class="card-icon damper" aria-hidden="true">DP</div>
+        <div class="card-body">
+          <div class="card-label">Damper Position</div>
+          <div class="card-value">
+            <span id="val-damperPosition">—</span><span class="unit">%</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="machineStatus">
+        <div class="card-icon machine" aria-hidden="true">MS</div>
+        <div class="card-body">
+          <div class="card-label">Machine Status</div>
+          <div class="card-value">
+            <span id="val-machineStatus">—</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="totalRunTime">
+        <div class="card-icon runtime" aria-hidden="true">RT</div>
+        <div class="card-body">
+          <div class="card-label">Total Run Time</div>
+          <div class="card-value">
+            <span id="val-totalRunTime">—</span><span class="unit">h</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="mode">
+        <div class="card-icon mode" aria-hidden="true">MD</div>
+        <div class="card-body">
+          <div class="card-label">Mode</div>
+          <div class="card-value">
+            <span id="val-mode">—</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="value-card" data-key="totalKwh">
+        <div class="card-icon energy" aria-hidden="true">kWh</div>
+        <div class="card-body">
+          <div class="card-label">Total kWh</div>
+          <div class="card-value">
+            <span id="val-totalKwh">—</span><span class="unit">kWh</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="extra-card" id="extraSection" hidden>
+      <div class="section-head">
+        <h2>Other fields</h2>
+        <p>Extra keys from the latest payload</p>
+      </div>
+      <div id="extraGrid" class="extra-grid"></div>
+    </section>
+
+    <footer class="footer">
+      <span>H2Technology · Live view</span>
+      <span id="clock"></span>
+    </footer>
+  </div>
+
+  <div id="configModal" class="modal" hidden>
+    <div class="modal-backdrop" data-close-config></div>
+    <div class="modal-panel modal-panel-wide" role="dialog" aria-modal="true" aria-labelledby="configTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="configTitle">Edit config</h2>
+          <p>Display settings and automation options for this browser</p>
+        </div>
+        <button id="configCloseBtn" class="icon-btn" type="button" title="Close" aria-label="Close">✕</button>
+      </div>
+      <form id="configForm" class="config-form">
+        <label class="field">
+          Device display name
+          <input id="cfgDeviceName" name="deviceName" type="text" maxlength="64" placeholder="Leave blank to use live MQTT device" />
+        </label>
+        <label class="field">
+          Live preview rows to keep
+          <input id="cfgMaxHistory" name="maxHistory" type="number" min="5" max="200" step="1" required />
+        </label>
+        <label class="field check-field">
+          <input id="cfgShowExtras" name="showExtras" type="checkbox" />
+          Show extra payload fields
+        </label>
+
+        <fieldset class="config-block">
+          <legend>Temp automation</legend>
+          <label class="field check-field">
+            <input id="cfgTempAutoEnabled" name="tempAutoEnabled" type="checkbox" />
+            Enable temperature automation
+          </label>
+          <div class="config-grid">
+            <label class="field">
+              Inlet target (°C)
+              <input id="cfgTempInletTarget" name="tempInletTarget" type="number" step="0.1" placeholder="e.g. 45" />
+            </label>
+            <label class="field">
+              Outlet target (°C)
+              <input id="cfgTempOutletTarget" name="tempOutletTarget" type="number" step="0.1" placeholder="e.g. 60" />
+            </label>
+            <label class="field">
+              Hysteresis (°C)
+              <input id="cfgTempHysteresis" name="tempHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 1.5" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="config-block">
+          <legend>RH automation</legend>
+          <label class="field check-field">
+            <input id="cfgRhAutoEnabled" name="rhAutoEnabled" type="checkbox" />
+            Enable RH automation
+          </label>
+          <div class="config-grid">
+            <label class="field">
+              Target RH (%)
+              <input id="cfgRhTarget" name="rhTarget" type="number" min="0" max="100" step="0.1" placeholder="e.g. 20" />
+            </label>
+            <label class="field">
+              Hysteresis (%)
+              <input id="cfgRhHysteresis" name="rhHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 2" />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="config-block">
+          <legend>Damper settings</legend>
+          <div class="config-grid">
+            <label class="field">
+              Damper mode
+              <select id="cfgDamperMode" name="damperMode">
+                <option value="auto">Auto</option>
+                <option value="manual">Manual</option>
+              </select>
+            </label>
+            <label class="field">
+              Manual position (%)
+              <input id="cfgDamperPosition" name="damperPosition" type="number" min="0" max="100" step="1" placeholder="0–100" />
+            </label>
+            <label class="field">
+              Min open (%)
+              <input id="cfgDamperMin" name="damperMin" type="number" min="0" max="100" step="1" placeholder="e.g. 10" />
+            </label>
+            <label class="field">
+              Max open (%)
+              <input id="cfgDamperMax" name="damperMax" type="number" min="0" max="100" step="1" placeholder="e.g. 90" />
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-config>Cancel</button>
+          <button type="submit" class="btn primary">Save config</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

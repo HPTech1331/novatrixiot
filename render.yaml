@@ -1,0 +1,47 @@
+# Render Blueprint — https://render.com
+# Repo: https://github.com/HPTech1331/novatrixiot
+# 1) Push this folder to that GitHub repo (see GITHUB.md) — not GitHub Pages
+# 2) Render Dashboard → New → Blueprint → select HPTech1331/novatrixiot
+# 3) After deploy: Settings → Custom Domains → add novatrixiot.in + www
+# 4) In GoDaddy DNS: CNAME www → your.onrender.com  OR  A/ALIAS per Render docs
+# 5) Set real secrets in the Render dashboard (do not commit .env)
+# 6) On GitHub Pages settings: remove novatrixiot.in custom domain (Pages cannot run Node)
+
+services:
+  - type: web
+    name: h2-live-sensors
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATA_DIR
+        value: /opt/render/project/src/data
+      - key: PUBLIC_URL
+        value: https://novatrixiot.in
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TOKEN_HOURS
+        value: "12"
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MQTT_URL
+        sync: false
+      - key: MQTT_USERNAME
+        sync: false
+      - key: MQTT_PASSWORD
+        sync: false
+      - key: MQTT_TOPIC
+        value: sensors/h2/demo
+      - key: MQTT_QOS
+        value: "1"
