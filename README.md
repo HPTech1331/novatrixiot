@@ -56,10 +56,11 @@ This app is production-ready for **Render**, **Railway**, or **Docker**.
 - GitHub repo: [HPTech1331/novatrixiot](https://github.com/HPTech1331/novatrixiot)
 - Push from this PC: **[GITHUB.md](./GITHUB.md)**
 - Full deploy steps: **[DEPLOY.md](./DEPLOY.md)**
+- **GoDaddy DNS (novatrixiot.in):** **[GODADDY.md](./GODADDY.md)** — point domain at **Render**, not GitHub Pages
 - Health check: `GET /api/health`
 - Config files included: `render.yaml`, `railway.toml`, `Dockerfile`, `Procfile`
 
-**Do not use GitHub Pages** for `novatrixiot.in` (Pages cannot run this Node server). Remove the custom domain under repo **Settings → Pages**, then host on Render.
+**Do not use GitHub Pages** for `novatrixiot.in` (Pages cannot run this Node server). Remove the custom domain under repo **Settings → Pages**, then host on Render and set DNS in GoDaddy (see **GODADDY.md**).
 
 **Short path (Render):** push to [HPTech1331/novatrixiot](https://github.com/HPTech1331/novatrixiot) → New Web Service → set env vars → add custom domain `novatrixiot.in` → update GoDaddy DNS away from `160.153.0.67` to the records Render shows.
 
@@ -135,6 +136,16 @@ Edit `.env` (see `.env.example`):
 - `ADMIN_USERNAME` / `ADMIN_PASSWORD`
 - `JWT_SECRET` (long random string)
 - `MQTT_URL` / `MQTT_USERNAME` / `MQTT_PASSWORD` / `MQTT_TOPIC`
+
+## Domain docs (`novatrixiot.in`)
+
+| Doc | Purpose |
+|-----|---------|
+| **[GODADDY.md](./GODADDY.md)** | GoDaddy DNS: what to add for **Render**, what **not** to add (GitHub Pages) |
+| **[DEPLOY.md](./DEPLOY.md)** | Render / Railway / Docker go-live |
+| **[GITHUB.md](./GITHUB.md)** | Push this folder to GitHub + turn off Pages |
+
+**Flow:** domain stays on GoDaddy → app runs on Render → code lives on GitHub. DNS points to Render, not GitHub Pages.
 
 ## Notes
 

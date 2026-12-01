@@ -15,7 +15,7 @@ https://github.com/HPTech1331/novatrixiot/settings/pages is the wrong host for t
 **Fix on GitHub:** Pages → Custom domain → **Remove** `novatrixiot.in` → disable Pages (Source: None).  
 **Then** attach the domain on **Render** (below) and update GoDaddy DNS to Render.
 
-More detail: **[GITHUB.md](./GITHUB.md)**
+More detail: **[GITHUB.md](./GITHUB.md)** · GoDaddy DNS: **[GODADDY.md](./GODADDY.md)**
 
 ## Option A — Render (recommended, free tier)
 
@@ -72,18 +72,24 @@ Render shows the exact DNS records to create.
 
 ### 4. GoDaddy DNS (replace old hosting IP)
 
-In GoDaddy DNS for `novatrixiot.in`:
+**Full click-by-click guide:** **[GODADDY.md](./GODADDY.md)**
+
+**Do not** add GitHub Pages DNS (`185.199.x.x` or `*.github.io`). This app needs **Render**, not Pages.
+
+In GoDaddy → Domains → **novatrixiot.in** → **DNS**:
 
 | Type | Name | Data | Notes |
 |------|------|------|--------|
 | **CNAME** | `www` | `h2-live-sensors.onrender.com` | use **your** Render hostname |
-| **A** or **ALIAS/ANAME** | `@` | value Render shows | free Render often wants their CNAME target; follow Render’s domain screen exactly |
+| **A** or **ALIAS/ANAME** | `@` | value Render shows | free Render often wants their target; follow Render’s domain screen exactly |
 
-Remove or stop using the old **A `@` → 160.153.0.67** once Render is verified.
+**Remove** these if present:
 
-TTL: 1 hour while testing.
+- Old **A `@` → 160.153.0.67** (GoDaddy shared hosting)
+- Any **A `@` → 185.199.x.x** or **CNAME www → *.github.io** (GitHub Pages)
 
-Wait 5–60 minutes, then open:
+TTL: 1 hour while testing. Wait 5–60 minutes, then open:
+
 - https://novatrixiot.in  
 - https://www.novatrixiot.in  
 

@@ -1,11 +1,15 @@
 # Render Blueprint — https://render.com
 # Repo: https://github.com/HPTech1331/novatrixiot
-# 1) Push this folder to that GitHub repo (see GITHUB.md) — not GitHub Pages
+#
+# Deploy path (do NOT use GitHub Pages for novatrixiot.in):
+# 1) Push this folder to GitHub (see GITHUB.md)
 # 2) Render Dashboard → New → Blueprint → select HPTech1331/novatrixiot
-# 3) After deploy: Settings → Custom Domains → add novatrixiot.in + www
-# 4) In GoDaddy DNS: CNAME www → your.onrender.com  OR  A/ALIAS per Render docs
-# 5) Set real secrets in the Render dashboard (do not commit .env)
-# 6) On GitHub Pages settings: remove novatrixiot.in custom domain (Pages cannot run Node)
+# 3) Set MQTT_* and other secrets in the Render dashboard (do not commit .env)
+# 4) Settings → Custom Domains → add novatrixiot.in + www.novatrixiot.in
+# 5) GoDaddy DNS → point www/@ at Render (see GODADDY.md) — not GitHub Pages IPs
+# 6) GitHub Pages settings → remove novatrixiot.in custom domain + unpublish
+#
+# Docs: DEPLOY.md · GODADDY.md · GITHUB.md
 
 services:
   - type: web

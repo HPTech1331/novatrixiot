@@ -30,7 +30,8 @@ That is why you saw:
 2. Under **Custom domain**, click **Remove** for `novatrixiot.in`  
 3. Set source to **None** (disable Pages), or leave Pages unused  
 
-Point `novatrixiot.in` at **Render** (or Railway) instead — see **[DEPLOY.md](./DEPLOY.md)**.
+Point `novatrixiot.in` at **Render** (or Railway) instead — see **[DEPLOY.md](./DEPLOY.md)**.  
+GoDaddy DNS click-by-click (what to add / what **not** to add): **[GODADDY.md](./GODADDY.md)**.
 
 ---
 
@@ -109,4 +110,5 @@ GitHub updates after `git push`.
 4. Render → Custom Domains → add `novatrixiot.in` + `www`  
 5. Fix **GoDaddy DNS** to Render’s records (not GitHub Pages IPs)  
 
-Full checklist: **[DEPLOY.md](./DEPLOY.md)**
+Full checklist: **[DEPLOY.md](./DEPLOY.md)**  
+GoDaddy click-by-click (what to add / remove): **[GODADDY.md](./GODADDY.md)**
