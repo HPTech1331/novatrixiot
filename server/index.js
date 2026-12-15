@@ -50,8 +50,10 @@ const adminPass = process.env.ADMIN_PASSWORD || "ChangeMe123!";
 const seed = db.ensureAdmin(adminUser, adminPass);
 if (seed.created) {
   console.log(`[auth] created admin user "${seed.username}"`);
+} else if (seed.updated) {
+  console.log(`[auth] synced admin password for "${seed.username}" from ADMIN_PASSWORD`);
 } else {
-  console.log(`[auth] admin user "${adminUser}" ready`);
+  console.log(`[auth] admin user "${seed.username || adminUser}" ready`);
 }
 
 const app = express();
@@ -97,7 +99,8 @@ function signToken(user) {
 }
 
 function cookieSecure(req) {
-  if (process.env.COOKIE_SECURE === "true") return true;
+  // Never mark Secure on plain HTTP — browsers drop the cookie and login "fails".
+  // COOKIE_SECURE=false forces off; otherwise follow real HTTPS (incl. Render proxy).
   if (process.env.COOKIE_SECURE === "false") return false;
   return requestIsHttps(req);
 }
@@ -107,6 +110,7 @@ function setAuthCookie(req, res, token) {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(req),
+    path: "/",
     maxAge: TOKEN_HOURS * 60 * 60 * 1000,
   });
 }
@@ -116,6 +120,7 @@ function clearAuthCookie(req, res) {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(req),
+    path: "/",
   });
 }
 

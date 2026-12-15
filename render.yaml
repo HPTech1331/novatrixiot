@@ -35,8 +35,10 @@ services:
         value: "12"
       - key: ADMIN_USERNAME
         value: admin
+      # Set a strong password in Render → Environment (this default is only a bootstrap).
+      # After deploy, login uses ADMIN_PASSWORD from env (synced into the DB on boot).
       - key: ADMIN_PASSWORD
-        generateValue: true
+        value: ChangeMe123!
       - key: JWT_SECRET
         generateValue: true
       # EMQX public broker (TLS). Override in dashboard if you switch brokers.

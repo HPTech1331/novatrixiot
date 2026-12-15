@@ -175,20 +175,46 @@ function normalizeIncomingPayload(payloadText, parsed) {
   return { data: clean, payloadText: text };
 }
 
+/**
+ * Bootstrap admin from env.
+ * - Creates admin if missing
+ * - If admin exists but ADMIN_PASSWORD no longer matches the stored hash,
+ *   re-hash so Render/local env password always works after restart
+ */
 function ensureAdmin(username, password) {
-  const existing = store.users.find((u) => u.username.toLowerCase() === username.toLowerCase());
-  if (existing) return { created: false, username };
+  const name = String(username || "admin").trim() || "admin";
+  const pass = String(password || "");
+  const existing = store.users.find((u) => u.username.toLowerCase() === name.toLowerCase());
 
-  const passwordHash = bcrypt.hashSync(password, 12);
+  if (existing) {
+    if (pass && existing.passwordHash && !bcrypt.compareSync(pass, existing.passwordHash)) {
+      existing.passwordHash = bcrypt.hashSync(pass, 12);
+      existing.role = "admin";
+      save();
+      return { created: false, updated: true, username: existing.username };
+    }
+    // Keep role admin for the bootstrap account
+    if (existing.role !== "admin") {
+      existing.role = "admin";
+      save();
+    }
+    return { created: false, updated: false, username: existing.username };
+  }
+
+  if (!pass) {
+    throw new Error("ADMIN_PASSWORD is required to create the first admin user");
+  }
+
+  const passwordHash = bcrypt.hashSync(pass, 12);
   store.users.push({
     id: store.nextUserId++,
-    username,
+    username: name,
     passwordHash,
     role: "admin",
     createdAt: new Date().toISOString(),
   });
   save();
-  return { created: true, username };
+  return { created: true, updated: false, username: name };
 }
 
 function findUserByUsername(username) {
