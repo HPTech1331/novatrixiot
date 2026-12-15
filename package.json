@@ -12,7 +12,9 @@
     "deploy-check": "node scripts/start-prod-check.js",
     "smoke": "node scripts/smoke-load.js",
     "git-push": "node scripts/git-setup-push.js",
-    "replay": "node scripts/replay.js"
+    "replay": "node scripts/replay.js",
+    "reset-admin": "node scripts/reset-admin.js",
+    "login-smoke": "node scripts/login-smoke.js"
   },
   "engines": {
     "node": ">=18"

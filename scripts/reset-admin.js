@@ -1,6 +1,6 @@
 /**
- * Reset bootstrap admin password from env (or defaults).
- * Usage: node scripts/reset-admin.js
+ * Force-reset bootstrap admin password from env (or defaults).
+ * Usage: npm run reset-admin
  */
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
@@ -9,7 +9,7 @@ const db = require("../server/db");
 const username = process.env.ADMIN_USERNAME || "admin";
 const password = process.env.ADMIN_PASSWORD || "ChangeMe123!";
 
-const result = db.ensureAdmin(username, password);
+const result = db.forceSetAdminPassword(username, password);
 const user = db.findUserByUsername(username);
 const ok = user && db.verifyPassword(user, password);
 
@@ -19,10 +19,11 @@ console.log(
       username,
       created: Boolean(result.created),
       updated: Boolean(result.updated),
-      passwordMatchesEnv: Boolean(ok),
+      passwordMatches: Boolean(ok),
+      dbPath: db.dbPath,
       hint: ok
-        ? `Login with username "${username}" and your ADMIN_PASSWORD (default ChangeMe123! if unset).`
-        : "Password verify failed — check ADMIN_PASSWORD.",
+        ? `Login with username "${username}" and password from ADMIN_PASSWORD (default ChangeMe123! if unset). Restart the server if it is already running.`
+        : "Password verify failed after reset.",
     },
     null,
     2

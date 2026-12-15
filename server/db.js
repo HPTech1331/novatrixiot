@@ -217,6 +217,35 @@ function ensureAdmin(username, password) {
   return { created: true, updated: false, username: name };
 }
 
+/**
+ * Always set bootstrap admin password (local recovery / scripts).
+ */
+function forceSetAdminPassword(username, password) {
+  const name = String(username || "admin").trim() || "admin";
+  const pass = String(password || "");
+  if (!pass) throw new Error("password required");
+
+  const passwordHash = bcrypt.hashSync(pass, 12);
+  const existing = store.users.find((u) => u.username.toLowerCase() === name.toLowerCase());
+  if (existing) {
+    existing.username = name;
+    existing.passwordHash = passwordHash;
+    existing.role = "admin";
+    save();
+    return { created: false, updated: true, username: name };
+  }
+
+  store.users.push({
+    id: store.nextUserId++,
+    username: name,
+    passwordHash,
+    role: "admin",
+    createdAt: new Date().toISOString(),
+  });
+  save();
+  return { created: true, updated: false, username: name };
+}
+
 function findUserByUsername(username) {
   return store.users.find((u) => u.username.toLowerCase() === String(username).toLowerCase()) || null;
 }
@@ -352,6 +381,7 @@ function clearReadings() {
 module.exports = {
   dbPath,
   ensureAdmin,
+  forceSetAdminPassword,
   findUserByUsername,
   findUserById,
   createUser,
