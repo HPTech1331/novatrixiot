@@ -50,5 +50,8 @@ services:
         value: ""
       - key: MQTT_TOPIC
         value: sensors/h2/demo
+      # After each sensor message, server publishes ACK JSON to this topic
+      - key: MQTT_ACK_TOPIC
+        value: mqttstest/data/
       - key: MQTT_QOS
         value: "1"

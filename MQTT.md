@@ -3,9 +3,11 @@
 Live ingest uses the **server only**. The browser never talks to the broker.
 
 ```text
-Machine / device  →  MQTT  →  Node server (npm start)  →  browser (SSE)
-                              ↑
-                     MQTT_URL + MQTT_TOPIC
+Machine / MQTT box  →  topic sensors/h2/demo  →  Node server (Render)
+                              ↓
+                     save reading + live dashboard
+                              ↓
+                     ACK publish → mqttstest/data/
 ```
 
 ## Current project defaults
@@ -13,7 +15,8 @@ Machine / device  →  MQTT  →  Node server (npm start)  →  browser (SSE)
 | Key | Value |
 |-----|--------|
 | `MQTT_URL` | `mqtts://broker.emqx.io:8883` |
-| `MQTT_TOPIC` | `sensors/h2/demo` |
+| `MQTT_TOPIC` | `sensors/h2/demo` (subscribe / receive) |
+| `MQTT_ACK_TOPIC` | `mqttstest/data/` (publish ACK after each message) |
 | `MQTT_USERNAME` | *(empty — public EMQX allows anonymous)* |
 | `MQTT_PASSWORD` | *(empty)* |
 | `MQTT_QOS` | `1` |
@@ -35,6 +38,7 @@ MQTT_URL=mqtts://broker.emqx.io:8883
 MQTT_USERNAME=
 MQTT_PASSWORD=
 MQTT_TOPIC=sensors/h2/demo
+MQTT_ACK_TOPIC=mqttstest/data/
 MQTT_QOS=1
 ```
 
@@ -46,6 +50,9 @@ npm start
 
 Never commit `.env`.
 
+**Important:** your local `.env` must use the **same broker** as the MQTT box.  
+If local points at HiveMQ Cloud but the box publishes to `broker.emqx.io`, local will never see those messages.
+
 ---
 
 ## 2) Render (required for the live site)
@@ -53,13 +60,14 @@ Never commit `.env`.
 Local `.env` is **not** uploaded to Render. Set env vars on the host:
 
 1. https://dashboard.render.com  
-2. Open your web service  
+2. Open your web service (**novatrixiot** / h2-live-sensors)  
 3. **Environment** → add / edit:
 
 | Key | Value |
 |-----|--------|
 | `MQTT_URL` | `mqtts://broker.emqx.io:8883` |
 | `MQTT_TOPIC` | `sensors/h2/demo` |
+| `MQTT_ACK_TOPIC` | `mqttstest/data/` |
 | `MQTT_USERNAME` | leave empty (or delete) |
 | `MQTT_PASSWORD` | leave empty (or delete) |
 | `MQTT_QOS` | `1` |
@@ -76,7 +84,7 @@ Local `.env` is **not** uploaded to Render. Set env vars on the host:
 Open (no login needed):
 
 ```text
-https://YOUR-SERVICE.onrender.com/api/health
+https://novatrixiot.onrender.com/api/health
 ```
 
 You want something like:
@@ -89,7 +97,10 @@ You want something like:
     "state": "connected",
     "connected": true,
     "topic": "sensors/h2/demo",
-    "brokerHost": "broker.emqx.io:8883"
+    "ackTopic": "mqttstest/data/",
+    "brokerHost": "broker.emqx.io:8883",
+    "messageCount": 0,
+    "lastMessageAt": null
   }
 }
 ```
@@ -101,11 +112,20 @@ You want something like:
 | `connected` | Broker OK — badge should show **Live · MQTT** |
 | `error` | Bad URL or network — check `hint` and Render logs |
 
+After you publish a test message, `messageCount` should increase and `lastMessageAt` should update.  
+`lastAckAt` should also update when the ACK was published.
+
 ---
 
-## 4) Publish a test message
+## 4) Publish a test message (MQTT box)
 
-From any MQTT client (EMQX online tools, mosquitto_pub, machine firmware), publish JSON to topic **`sensors/h2/demo`**:
+**Broker:** `broker.emqx.io`  
+**Port:** `8883` (TLS / mqtts)  
+**Protocol:** MQTT over TLS  
+**Publish topic:** `sensors/h2/demo`  
+**Subscribe (to see ACK):** `mqttstest/data/`
+
+JSON body example:
 
 ```json
 {
@@ -124,17 +144,45 @@ From any MQTT client (EMQX online tools, mosquitto_pub, machine firmware), publi
 }
 ```
 
-Broker: `broker.emqx.io`  
-Port: `8883` (TLS) or `1883` (plain)  
-Topic: `sensors/h2/demo`
+### What the server does
 
-Within a second the live dashboard should update. History stores the reading.
+1. Receives message on `sensors/h2/demo`
+2. Saves it and pushes live update to the dashboard
+3. Publishes ACK JSON to `mqttstest/data/`, for example:
+
+```json
+{
+  "ok": true,
+  "ack": true,
+  "status": "received",
+  "receivedTopic": "sensors/h2/demo",
+  "readingId": 42,
+  "device": "H2-01",
+  "ts": "2026-12-15T14:00:00.000Z",
+  "server": "h2-live-sensors"
+}
+```
 
 ---
 
 ## 5) Still stuck?
 
-1. Render → **Logs** — look for `[mqtt] connected` or `[mqtt] error: …`  
-2. Confirm the publisher topic is exactly `sensors/h2/demo`  
-3. Free Render dynos sleep — first request can take ~30s; MQTT reconnects after wake  
-4. Admin **Replay** button still works without MQTT (injects sample data)
+1. Open `https://novatrixiot.onrender.com/api/health`  
+   - `brokerHost` must be **`broker.emqx.io:8883`** (not HiveMQ Cloud)  
+   - `state` must be **`connected`**
+2. Render → **Logs** — look for:
+   - `[mqtt] connected`
+   - `[mqtt] subscribed → sensors/h2/demo`
+   - `[mqtt] message #1 on sensors/h2/demo`
+   - `[mqtt] ACK published → mqttstest/data/`
+3. Confirm the MQTT box **publish** topic is exactly `sensors/h2/demo` (no extra spaces)
+4. Free Render dynos sleep — open the site first so the service wakes; MQTT reconnects after wake
+5. Admin **Replay** button still works without MQTT (injects sample data)
+
+### Common mismatch
+
+| Publisher (MQTT box) | Server `MQTT_URL` | Result |
+|----------------------|-------------------|--------|
+| EMQX `broker.emqx.io` | EMQX `mqtts://broker.emqx.io:8883` | ✅ works |
+| EMQX `broker.emqx.io` | HiveMQ Cloud URL | ❌ never receives |
+| HiveMQ Cloud | EMQX | ❌ never receives |

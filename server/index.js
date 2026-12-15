@@ -81,6 +81,8 @@ const mqttHandle = startMqttIngest({
   username: process.env.MQTT_USERNAME,
   password: process.env.MQTT_PASSWORD,
   topic: process.env.MQTT_TOPIC || "sensors/h2/demo",
+  // When a message arrives on MQTT_TOPIC, publish an ACK JSON here
+  ackTopic: process.env.MQTT_ACK_TOPIC || "mqttstest/data/",
   qos: Number(process.env.MQTT_QOS || 1),
   onReading(reading) {
     broadcast("reading", reading);
