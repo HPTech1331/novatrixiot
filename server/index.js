@@ -335,64 +335,112 @@ app.get("/api/stream", requireAuth, (req, res) => {
   });
 });
 
-// Protect dashboard HTML — redirect browsers to login
-function sendLogin(res) {
-  res.redirect("/login.html");
+// Protect dashboard HTML — unauthenticated browsers always land on login
+function sendLogin(req, res) {
+  clearAuthCookie(req, res);
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  return res.redirect(302, "/login.html");
 }
 
-app.get("/", (req, res, next) => {
+function getSessionUser(req) {
   const token = readToken(req);
-  if (!token) return sendLogin(res);
+  if (!token) return null;
   try {
-    jwt.verify(token, JWT_SECRET);
-    return res.sendFile(path.join(ROOT, "index.html"));
+    const payload = jwt.verify(token, JWT_SECRET);
+    const user = db.findUserById(payload.sub);
+    return user || null;
   } catch {
-    return sendLogin(res);
+    return null;
   }
+}
+
+function sendDashboard(res, fileName) {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  return res.sendFile(path.join(ROOT, fileName));
+}
+
+// Public entry: always open login first (no cookie peek on "/")
+app.get("/", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  return res.redirect(302, "/login.html");
 });
 
-app.get("/index.html", (req, res, next) => {
-  const token = readToken(req);
-  if (!token) return sendLogin(res);
-  try {
-    jwt.verify(token, JWT_SECRET);
-    return res.sendFile(path.join(ROOT, "index.html"));
-  } catch {
-    return sendLogin(res);
-  }
+app.get(["/app", "/dashboard", "/index.html"], (req, res) => {
+  if (!getSessionUser(req)) return sendLogin(req, res);
+  return sendDashboard(res, "index.html");
 });
 
-app.get("/history.html", (req, res) => {
-  const token = readToken(req);
-  if (!token) return sendLogin(res);
-  try {
-    jwt.verify(token, JWT_SECRET);
-    return res.sendFile(path.join(ROOT, "history.html"));
-  } catch {
-    return sendLogin(res);
-  }
+app.get(["/history", "/history.html"], (req, res) => {
+  if (!getSessionUser(req)) return sendLogin(req, res);
+  return sendDashboard(res, "history.html");
 });
 
-app.get("/history", (req, res) => {
-  const token = readToken(req);
-  if (!token) return sendLogin(res);
-  try {
-    jwt.verify(token, JWT_SECRET);
-    return res.sendFile(path.join(ROOT, "history.html"));
-  } catch {
-    return sendLogin(res);
-  }
+// Public browser assets only — never expose data/, server/, .env, package files
+const PUBLIC_ASSETS = new Set([
+  "login.html",
+  "login.js",
+  "login.css",
+  "styles.css",
+  "app.js",
+  "history.js",
+]);
+
+app.get("/login.html", (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  return res.sendFile(path.join(ROOT, "login.html"));
 });
 
-app.use(express.static(ROOT, {
-  index: false,
-  extensions: ["html"],
-  setHeaders(res, filePath) {
-    if (filePath.endsWith(".html")) {
-      res.setHeader("Cache-Control", "no-store");
-    }
-  },
-}));
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+
+  const rawPath = String(req.path || "").split("?")[0];
+  const normalized = path.posix.normalize(rawPath).toLowerCase();
+  const base = path.posix.basename(normalized);
+
+  // Block path tricks and private trees
+  if (
+    normalized.includes("..") ||
+    normalized.startsWith("/data") ||
+    normalized.startsWith("/server") ||
+    normalized.startsWith("/scripts") ||
+    normalized.startsWith("/node_modules") ||
+    base.startsWith(".env") ||
+    base.endsWith(".json") ||
+    base.endsWith(".md") ||
+    base.endsWith(".toml") ||
+    base.endsWith(".yaml") ||
+    base.endsWith(".yml") ||
+    base === "dockerfile" ||
+    base === "procfile" ||
+    base === "package.json" ||
+    base === "package-lock.json"
+  ) {
+    return res.status(404).send("Not found");
+  }
+
+  // Dashboard HTML only via auth routes above (never via static)
+  if (
+    base === "index.html" ||
+    base === "history.html" ||
+    normalized === "/index" ||
+    normalized === "/history" ||
+    normalized === "/app" ||
+    normalized === "/dashboard"
+  ) {
+    if (!getSessionUser(req)) return sendLogin(req, res);
+    return sendDashboard(res, base.startsWith("history") ? "history.html" : "index.html");
+  }
+
+  if (!PUBLIC_ASSETS.has(base)) return next();
+
+  const abs = path.join(ROOT, base);
+  if (!abs.startsWith(ROOT)) return res.status(404).send("Not found");
+
+  res.setHeader("Cache-Control", base.endsWith(".html") ? "no-store, no-cache, must-revalidate" : "public, max-age=300");
+  return res.sendFile(abs, (err) => {
+    if (err) return next();
+  });
+});
 
 app.use((req, res) => {
   if (req.path.startsWith("/api/")) {

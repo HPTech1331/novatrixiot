@@ -8,6 +8,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    (function () {
+      document.documentElement.style.visibility = "hidden";
+      fetch("/api/me", { credentials: "same-origin" })
+        .then(function (res) {
+          if (!res.ok) {
+            window.location.replace("/login.html");
+            return;
+          }
+          document.documentElement.style.visibility = "";
+        })
+        .catch(function () {
+          window.location.replace("/login.html");
+        });
+    })();
+  </script>
 </head>
 <body>
   <div class="bg-grid"></div>
@@ -16,7 +32,7 @@
   <div class="app history-page">
     <header class="topbar">
       <div class="brand">
-        <a class="brand-mark back-mark" href="/" title="Back to live dashboard" aria-label="Back to dashboard">
+        <a class="brand-mark back-mark" href="/app" title="Back to live dashboard" aria-label="Back to dashboard">
           <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
             <path d="M19 8L11 16l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>

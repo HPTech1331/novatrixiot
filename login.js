@@ -4,6 +4,7 @@
   const passwordEl = document.getElementById("password");
   const errorEl = document.getElementById("loginError");
   const btn = document.getElementById("loginBtn");
+  const DASHBOARD = "/app";
 
   function showError(message) {
     errorEl.textContent = message;
@@ -14,7 +15,7 @@
     try {
       const res = await fetch("/api/me", { credentials: "same-origin" });
       if (res.ok) {
-        window.location.replace("/");
+        window.location.replace(DASHBOARD);
       }
     } catch {
       /* server may be down */
@@ -69,7 +70,7 @@
         throw new Error(data.error || "Login failed");
       }
 
-      window.location.replace("/");
+      window.location.replace(DASHBOARD);
     } catch (err) {
       showError(err.message || "Login failed");
       btn.disabled = false;
