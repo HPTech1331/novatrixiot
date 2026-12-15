@@ -55,13 +55,15 @@ Do **not** commit `.env` (already gitignored). See **[GITHUB.md](./GITHUB.md)** 
 | `ADMIN_PASSWORD` | strong password you choose |
 | `COOKIE_SECURE` | `true` |
 | `PUBLIC_URL` | `https://novatrixiot.in` |
-| `MQTT_URL` | your HiveMQ URL |
+| `MQTT_URL` | `mqtts://broker.emqx.io:8883` (EMQX public TLS) |
 | `MQTT_USERNAME` | your MQTT user |
 | `MQTT_PASSWORD` | your MQTT password |
 | `MQTT_TOPIC` | `sensors/h2/demo` |
 | `DATA_DIR` | `/opt/render/project/src/data` |
 
-4. Deploy. Note the URL, e.g. `https://h2-live-sensors.onrender.com`.
+**MQTT off on the live site?** Local `.env` is not used on Render. You must set `MQTT_*` in the Render **Environment** UI, save, and redeploy. Full fix: **[MQTT.md](./MQTT.md)**. Check `https://YOUR.onrender.com/api/health` → `mqtt.configured` should be `true` and `mqtt.state` should become `connected`.
+
+4. Deploy. Note the URL, e.g. `https://h2-live-sensors.onrender.com` or `https://novatrixiot.onrender.com`.
 
 ### 3. Attach **novatrixiot.in**
 In Render → your service → **Settings** → **Custom Domains**:

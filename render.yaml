@@ -4,12 +4,12 @@
 # Deploy path (do NOT use GitHub Pages for novatrixiot.in):
 # 1) Push this folder to GitHub (see GITHUB.md)
 # 2) Render Dashboard → New → Blueprint → select HPTech1331/novatrixiot
-# 3) Set MQTT_* and other secrets in the Render dashboard (do not commit .env)
+# 3) Confirm MQTT_* below (or override in Render Environment UI)
 # 4) Settings → Custom Domains → add novatrixiot.in + www.novatrixiot.in
 # 5) GoDaddy DNS → point www/@ at Render (see GODADDY.md) — not GitHub Pages IPs
 # 6) GitHub Pages settings → remove novatrixiot.in custom domain + unpublish
 #
-# Docs: DEPLOY.md · GODADDY.md · GITHUB.md
+# Docs: DEPLOY.md · GODADDY.md · GITHUB.md · MQTT.md
 
 services:
   - type: web
@@ -39,12 +39,13 @@ services:
         generateValue: true
       - key: JWT_SECRET
         generateValue: true
+      # EMQX public broker (TLS). Override in dashboard if you switch brokers.
       - key: MQTT_URL
-        sync: false
+        value: mqtts://broker.emqx.io:8883
       - key: MQTT_USERNAME
-        sync: false
+        value: ""
       - key: MQTT_PASSWORD
-        sync: false
+        value: ""
       - key: MQTT_TOPIC
         value: sensors/h2/demo
       - key: MQTT_QOS

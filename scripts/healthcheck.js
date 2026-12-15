@@ -14,6 +14,15 @@ async function main() {
       process.exit(1);
     }
     console.log("[health] OK", body);
+    if (body.mqtt) {
+      console.log(
+        `[mqtt] state=${body.mqtt.state} configured=${body.mqtt.configured} connected=${body.mqtt.connected}`
+      );
+      if (body.mqtt.hint) console.log(`[mqtt] hint: ${body.mqtt.hint}`);
+      if (body.mqtt.state === "disabled" || body.mqtt.configured === false) {
+        console.warn("[mqtt] Set MQTT_URL / MQTT_USERNAME / MQTT_PASSWORD on the host (Render Environment).");
+      }
+    }
     process.exit(0);
   } catch (err) {
     console.error("[health] FAIL", err.message || err);

@@ -79,9 +79,12 @@ const mqttHandle = startMqttIngest({
   username: process.env.MQTT_USERNAME,
   password: process.env.MQTT_PASSWORD,
   topic: process.env.MQTT_TOPIC || "sensors/h2/demo",
-  qos: process.env.MQTT_QOS || 1,
+  qos: Number(process.env.MQTT_QOS || 1),
   onReading(reading) {
     broadcast("reading", reading);
+  },
+  onStatus(status) {
+    broadcast("mqtt", status);
   },
 });
 
@@ -148,10 +151,19 @@ function requireAdmin(req, res, next) {
 
 // Load balancers / Render / Railway health checks (no auth)
 app.get("/api/health", (req, res) => {
+  const mqtt = mqttHandle.getStatus();
   res.json({
     ok: true,
     service: "h2-live-sensors",
     time: new Date().toISOString(),
+    mqtt: {
+      state: mqtt.state,
+      connected: Boolean(mqtt.connected),
+      configured: Boolean(mqtt.configured),
+      topic: mqtt.topic || null,
+      brokerHost: mqtt.brokerHost || null,
+      hint: mqtt.hint || null,
+    },
   });
 });
 

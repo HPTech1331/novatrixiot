@@ -447,13 +447,18 @@
       try {
         const info = JSON.parse(ev.data);
         if (info.connected || info.state === "connected") {
-          setStatus("online", "Live");
+          setStatus("online", "Live · MQTT");
         } else if (info.state === "reconnecting" || info.state === "connecting" || info.state === "offline") {
           setStatus("connecting", "MQTT…");
         } else if (info.state === "error") {
           setStatus("error", "MQTT error");
-        } else if (info.state === "disabled") {
-          setStatus("error", "MQTT off");
+          if (info.hint || info.lastError) {
+            console.warn("[mqtt]", info.hint || info.lastError);
+          }
+        } else if (info.state === "disabled" || info.configured === false) {
+          setStatus("error", "MQTT not set");
+        } else if (info.state === "closed" || info.state === "stopped") {
+          setStatus("error", "MQTT closed");
         }
       } catch {
         /* ignore */
@@ -503,6 +508,30 @@
       if (status?.mqtt?.topic) els.deviceTopic.textContent = status.mqtt.topic;
       state.messages = Number(status.readings) || 0;
       els.msgCount.textContent = String(state.messages);
+
+      const mqtt = status?.mqtt;
+      if (mqtt) {
+        if (mqtt.connected || mqtt.state === "connected") {
+          setStatus("online", "Live · MQTT");
+        } else if (mqtt.state === "disabled" || mqtt.configured === false) {
+          setStatus("error", "MQTT not set");
+          toast(
+            "MQTT is off on the server. Set MQTT_URL, MQTT_USERNAME, MQTT_PASSWORD on Render → Environment, then redeploy.",
+            "warn"
+          );
+        } else if (mqtt.state === "error") {
+          setStatus("error", "MQTT error");
+          if (mqtt.hint || mqtt.lastError) {
+            toast(String(mqtt.hint || mqtt.lastError), "warn");
+          }
+        } else if (
+          mqtt.state === "connecting" ||
+          mqtt.state === "reconnecting" ||
+          mqtt.state === "offline"
+        ) {
+          setStatus("connecting", "MQTT…");
+        }
+      }
     } catch {
       /* optional */
     }

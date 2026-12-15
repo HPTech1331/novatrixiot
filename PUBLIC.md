@@ -61,9 +61,9 @@ Pages cannot run this server.
 
 1. https://dashboard.render.com → New → Blueprint (or Web Service)  
 2. Repo **HPTech1331/novatrixiot**  
-3. Set env vars (admin password, JWT, MQTT, …) — see **[DEPLOY.md](./DEPLOY.md)**  
+3. Set env vars (admin password, JWT, **MQTT_URL / MQTT_USERNAME / MQTT_PASSWORD**, …) — see **[DEPLOY.md](./DEPLOY.md)** and **[MQTT.md](./MQTT.md)**  
 4. Deploy until **Live**  
-5. Test: `https://YOUR-SERVICE.onrender.com/api/health`  
+5. Test: `https://YOUR-SERVICE.onrender.com/api/health` — check `mqtt.configured: true` and `mqtt.state: "connected"`  
 6. Custom Domains → add `novatrixiot.in` + `www.novatrixiot.in`  
 7. Copy DNS targets Render shows  
 

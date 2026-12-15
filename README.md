@@ -135,7 +135,9 @@ Edit `.env` (see `.env.example`):
 
 - `ADMIN_USERNAME` / `ADMIN_PASSWORD`
 - `JWT_SECRET` (long random string)
-- `MQTT_URL` / `MQTT_USERNAME` / `MQTT_PASSWORD` / `MQTT_TOPIC`
+- **MQTT (EMQX public):** `MQTT_URL=mqtts://broker.emqx.io:8883`, `MQTT_TOPIC=sensors/h2/demo`
+- Username/password optional on the public broker (leave empty)
+- Full MQTT notes: **[MQTT.md](./MQTT.md)**
 
 ## Domain docs (`novatrixiot.in`)
 
