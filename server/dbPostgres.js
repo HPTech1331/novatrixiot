@@ -1,5 +1,15 @@
+const dns = require("dns");
 const bcrypt = require("bcryptjs");
 const { mapReading, buildReadingRow, MAX_READINGS } = require("./dbShared");
+
+// Prefer IPv4 when DNS returns both A + AAAA (Render free often cannot open IPv6).
+try {
+  if (typeof dns.setDefaultResultOrder === "function") {
+    dns.setDefaultResultOrder("ipv4first");
+  }
+} catch {
+  /* older Node */
+}
 
 let pool = null;
 let connectionLabel = "postgres";
@@ -87,30 +97,89 @@ async function init() {
     process.env.DB_SSL === "false"
       ? false
       : process.env.DB_SSL === "true" ||
-        /supabase\.co|amazonaws\.com|neon\.tech|render\.com/i.test(databaseUrl) ||
+        /supabase\.co|pooler\.supabase\.com|amazonaws\.com|neon\.tech|render\.com/i.test(
+          databaseUrl
+        ) ||
         databaseUrl.includes("sslmode=require");
+
+  // Direct host is often IPv6-only on free Supabase; pooler is IPv4-friendly (needed on Render).
+  let parsedHost = "";
+  try {
+    parsedHost = new URL(databaseUrl).hostname || "";
+  } catch {
+    parsedHost = "";
+  }
+  const looksLikeDirectSupabase = /^db\.[a-z0-9]+\.supabase\.co$/i.test(parsedHost);
+  const looksLikePooler =
+    /pooler\.supabase\.com$/i.test(parsedHost) ||
+    /:6543\b/.test(databaseUrl) ||
+    /[?&]pgbouncer=true/i.test(databaseUrl);
 
   pool = new pg.Pool({
     connectionString: databaseUrl,
     max: Number(process.env.DB_POOL_MAX || 5),
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 20_000,
-    ssl: useSsl ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === "true" } : undefined,
+    connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS || 15_000),
+    ssl: useSsl
+      ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === "true" }
+      : undefined,
   });
 
   // Verify connection
-  const client = await pool.connect();
   try {
-    await client.query("SELECT 1");
-    const autoMigrate = process.env.DB_AUTO_MIGRATE !== "false";
-    if (autoMigrate) {
-      await client.query(SCHEMA_SQL);
+    const client = await pool.connect();
+    try {
+      await client.query("SELECT 1");
+      const autoMigrate = process.env.DB_AUTO_MIGRATE !== "false";
+      if (autoMigrate) {
+        await client.query(SCHEMA_SQL);
+      }
+    } finally {
+      client.release();
     }
-  } finally {
-    client.release();
+  } catch (err) {
+    const raw = String(err && err.message ? err.message : err);
+    try {
+      await pool.end();
+    } catch {
+      /* ignore */
+    }
+    pool = null;
+
+    const ipv6Hint =
+      /ENETUNREACH|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT|ECONNREFUSED/i.test(raw) ||
+      /:[0-9a-f]{0,4}:[0-9a-f:]+/i.test(raw);
+
+    if (ipv6Hint || looksLikeDirectSupabase) {
+      const tip = looksLikePooler
+        ? "Pooler URI is set but still unreachable — check password, region, and that the Supabase project is not paused."
+        : "Supabase direct host (db.*.supabase.co) is often IPv6-only. Render free cannot reach IPv6. " +
+          "In Supabase → Project Settings → Database → Connection string, copy **Session pooler** URI " +
+          "(host like aws-0-….pooler.supabase.com, user postgres.<project-ref>, port 5432 or 6543) " +
+          "and set that as DATABASE_URL on Render. See SUPABASE.md.";
+      throw new Error(`${raw} — ${tip}`);
+    }
+    throw err;
+  }
+
+  if (looksLikeDirectSupabase && !looksLikePooler) {
+    console.warn(
+      "[db] Using Supabase direct host. If deploy fails with ENETUNREACH on Render, switch DATABASE_URL to the Session pooler URI (SUPABASE.md)."
+    );
   }
 
   return getInfo();
+}
+
+async function shutdown() {
+  if (!pool) return;
+  const p = pool;
+  pool = null;
+  try {
+    await p.end();
+  } catch {
+    /* ignore */
+  }
 }
 
 async function query(text, params = []) {

@@ -18,20 +18,32 @@ MQTT → Node server → Supabase Postgres (users + readings)
 
 1. Supabase → **Project Settings** → **Database**  
 2. Under **Connection string** choose **URI**  
-3. Prefer **Session mode** (port **5432**) for this Node app  
-   - Transaction pooler (6543) can also work; if login/inserts fail, use session/direct 5432  
+3. **For Render / most cloud hosts: use Session pooler (IPv4)** — not the direct `db.*.supabase.co` host  
 4. Replace `[YOUR-PASSWORD]` with the real DB password  
-5. Example shape:
+
+### Render fix (ENETUNREACH / IPv6)
+
+Render free **cannot** reach Supabase’s direct host when it is **IPv6-only**.  
+That shows up in logs as:
 
 ```text
-postgresql://postgres.xxxx:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres
+[server] failed to start: connect ENETUNREACH 2406:…:5432
 ```
 
-or direct:
+**Fix:** In Supabase → Database → Connection string:
+
+| Mode | When to use |
+|------|-------------|
+| **Session pooler** (host like `aws-0-….pooler.supabase.com`) | **Required on Render** |
+| Direct `db.xxxx.supabase.co:5432` | Local PC only (if your network has IPv6) |
+
+Example **Session pooler** shape (password redacted):
 
 ```text
-postgresql://postgres:YOUR_PASSWORD@db.xxxx.supabase.co:5432/postgres
+postgresql://postgres.YOUR_PROJECT_REF:[YOUR-PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
 ```
+
+Transaction pooler (port **6543**) can also work. If login/inserts act odd, prefer **Session** mode on **5432**.
 
 ## 3) Create tables (optional manual step)
 
@@ -52,13 +64,14 @@ Tables:
 
 ```env
 # Use ONE of these (same value is fine)
-DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@db.xxxx.supabase.co:5432/postgres
+DATABASE_URL=postgresql://postgres.YOUR_REF:YOUR_PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres
 # SUPABASE_DB_URL=postgresql://...
 
 # Optional
 DB_AUTO_MIGRATE=true
 # DB_SSL=true
 # DB_POOL_MAX=5
+# DB_REQUIRED=true   # fail hard if Postgres is down (default: fall back to file DB)
 ```
 
 Then:
@@ -68,10 +81,10 @@ npm install
 npm start
 ```
 
-Console should show:
+Console should show something like:
 
 ```text
-[db] postgres → db.xxxx.supabase.co:5432/postgres
+[db] postgres → aws-0-….pooler.supabase.com:5432/postgres
 ```
 
 Health check:
@@ -82,13 +95,15 @@ GET /api/health → "db": { "driver": "postgres", "ready": true, ... }
 
 If `DATABASE_URL` is **unset**, the app keeps using the file DB.
 
+If Postgres is set but unreachable, the app **falls back to the file DB** so the site still boots (unless `DB_REQUIRED=true`).
+
 ## 5) Render (live site)
 
 Local `.env` is **not** uploaded. In Render → your service → **Environment**:
 
 | Key | Value |
 |-----|--------|
-| `DATABASE_URL` | your Supabase URI (with real password) |
+| `DATABASE_URL` | **Session pooler** URI (not `db.*.supabase.co`) |
 | `DB_AUTO_MIGRATE` | `true` (default) |
 | `ADMIN_USERNAME` | `admin` |
 | `ADMIN_PASSWORD` | your strong password |
@@ -123,11 +138,13 @@ Remove / blank `DATABASE_URL` and `SUPABASE_DB_URL`, restart:
 
 | Symptom | Fix |
 |---------|-----|
-| `password authentication failed` | Wrong DB password in URI; reset in Supabase settings |
+| `ENETUNREACH` / IPv6 address in logs | Use **Session pooler** URI on Render (see §2) |
+| `password authentication failed` | Wrong DB password in URI; reset in Supabase settings. Pooler user is often `postgres.<project-ref>` |
 | `SSL required` | Keep default SSL (on for Supabase). Do not set `DB_SSL=false` |
 | `pg` module missing | Run `npm install` (package includes `pg`) |
 | Tables missing | Run `supabase/schema.sql` or set `DB_AUTO_MIGRATE=true` |
-| Render still on file DB | `DATABASE_URL` not set on Render, or forgot Manual Deploy |
-| Pooler odd errors | Use session/direct port **5432** URI instead of 6543 |
+| Render still on file DB | `DATABASE_URL` missing, wrong, or still on direct IPv6 host — check logs for fallback message |
+| Project paused | Free Supabase pauses after inactivity — open the Supabase dashboard to wake it |
+| Pooler odd errors | Prefer Session mode port **5432** over Transaction **6543** |
 
 Full deploy context: **[DEPLOY.md](./DEPLOY.md)** · schema: **[supabase/schema.sql](./supabase/schema.sql)**
