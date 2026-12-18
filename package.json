@@ -15,12 +15,16 @@
     "replay": "node scripts/replay.js",
     "reset-admin": "node scripts/reset-admin.js",
     "login-smoke": "node scripts/login-smoke.js",
-    "ci": "node --check server/index.js && node scripts/smoke-load.js && node scripts/start-prod-check.js"
+    "ci": "node --check server/index.js && node scripts/smoke-load.js && node scripts/start-prod-check.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio"
   },
   "engines": {
     "node": "20.x"
   },
   "dependencies": {
+    "@prisma/client": "6.19.3",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",
@@ -28,5 +32,8 @@
     "jsonwebtoken": "^9.0.2",
     "mqtt": "^5.10.1",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3"
   }
 }
