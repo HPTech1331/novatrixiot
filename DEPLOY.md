@@ -55,11 +55,15 @@ Do **not** commit `.env` (already gitignored). See **[GITHUB.md](./GITHUB.md)** 
 | `ADMIN_PASSWORD` | strong password you choose |
 | `COOKIE_SECURE` | `true` |
 | `PUBLIC_URL` | `https://novatrixiot.in` |
-| `MQTT_URL` | `mqtts://broker.emqx.io:8883` (EMQX public TLS) |
-| `MQTT_USERNAME` | your MQTT user |
-| `MQTT_PASSWORD` | your MQTT password |
+| `MQTT_URL` | `wss://a14e3e2c25c846ec83851762997cbf7f.s1.eu.hivemq.cloud:8884/mqtt` |
+| `MQTT_USERNAME` | `HQ` |
+| `MQTT_PASSWORD` | your HiveMQ password (set in Render UI only) |
 | `MQTT_TOPIC` | `sensors/h2/demo` |
 | `DATA_DIR` | `/opt/render/project/src/data` |
+| `DATABASE_URL` | *(optional)* Supabase Postgres URI — see **[SUPABASE.md](./SUPABASE.md)** |
+| `DB_AUTO_MIGRATE` | `true` (creates `users` + `readings` tables on boot) |
+
+**Supabase upgrade:** set `DATABASE_URL` to your Supabase connection string. Health check then shows `"db":{"driver":"postgres",...}`. Without it, Render keeps the file DB under `DATA_DIR`.
 
 **MQTT off on the live site?** Local `.env` is not used on Render. You must set `MQTT_*` in the Render **Environment** UI, save, and redeploy. Full fix: **[MQTT.md](./MQTT.md)**. Check `https://YOUR.onrender.com/api/health` → `mqtt.configured` should be `true` and `mqtt.state` should become `connected`.
 

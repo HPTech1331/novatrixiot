@@ -65,9 +65,9 @@ Do **not** add more GitHub Pages A records (`185.199.x.x`).
 | `JWT_SECRET` | long random string |
 | `ADMIN_USERNAME` | `admin` |
 | `ADMIN_PASSWORD` | your strong password |
-| `MQTT_URL` | your HiveMQ URL |
-| `MQTT_USERNAME` | … |
-| `MQTT_PASSWORD` | … |
+| `MQTT_URL` | `wss://a14e3e2c25c846ec83851762997cbf7f.s1.eu.hivemq.cloud:8884/mqtt` |
+| `MQTT_USERNAME` | `HQ` |
+| `MQTT_PASSWORD` | your HiveMQ password (Render UI only) |
 | `MQTT_TOPIC` | `sensors/h2/demo` |
 | `DATA_DIR` | `/opt/render/project/src/data` |
 

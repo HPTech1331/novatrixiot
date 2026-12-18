@@ -27,6 +27,12 @@ services:
         value: 0.0.0.0
       - key: DATA_DIR
         value: /opt/render/project/src/data
+      # Optional Supabase/Postgres — set the real URI in Render → Environment (do not commit secrets).
+      # When set, app uses Postgres instead of data/h2-db.json. See SUPABASE.md
+      # - key: DATABASE_URL
+      #   sync: false
+      - key: DB_AUTO_MIGRATE
+        value: "true"
       - key: PUBLIC_URL
         value: https://novatrixiot.in
       - key: COOKIE_SECURE
@@ -41,13 +47,13 @@ services:
         value: ChangeMe123!
       - key: JWT_SECRET
         generateValue: true
-      # EMQX public broker (TLS). Override in dashboard if you switch brokers.
+      # HiveMQ Cloud (WSS). Set MQTT_PASSWORD in Render → Environment (do not commit secrets).
       - key: MQTT_URL
-        value: mqtts://broker.emqx.io:8883
+        value: wss://a14e3e2c25c846ec83851762997cbf7f.s1.eu.hivemq.cloud:8884/mqtt
       - key: MQTT_USERNAME
-        value: ""
+        value: HQ
       - key: MQTT_PASSWORD
-        value: ""
+        sync: false
       - key: MQTT_TOPIC
         value: sensors/h2/demo
       # After each sensor message, server publishes ACK JSON to this topic

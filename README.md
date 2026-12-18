@@ -3,7 +3,7 @@
 Secure live dashboard for machine MQTT data:
 
 - **Login page** (HTTP-only cookie + JWT)
-- **Free local database** (`data/h2-db.json`) for users + sensor history
+- **Free database**: local file (`data/h2-db.json`) **or** Supabase Postgres (`DATABASE_URL`)
 - **Passwords hashed** with bcrypt (never stored plain)
 - **MQTT credentials stay on the server** (not in the browser)
 
@@ -71,11 +71,28 @@ Secrets stay in host environment variables (never in the browser).
 | Option | What we use | Notes |
 |---|---|---|
 | **Local file DB (default)** | `data/h2-db.json` | Free, zero setup, works offline |
-| **Supabase** | Free Postgres | Best easy cloud upgrade |
-| **MongoDB Atlas** | Free M0 cluster | Good if you prefer documents |
-| **AWS RDS / DynamoDB** | Paid / free-tier limited | Use when you outgrow local storage |
+| **Supabase** | Free Postgres via `DATABASE_URL` | **Built in** — see **[SUPABASE.md](./SUPABASE.md)** |
+| **MongoDB Atlas** | Free M0 cluster | Not wired; prefer Supabase |
+| **AWS RDS / DynamoDB** | Paid / free-tier limited | Use when you outgrow free tiers |
 
 You do **not** need AWS to run this project.
+
+### Supabase (recommended cloud upgrade)
+
+Already supported in code. Short path:
+
+1. Create a free project at [supabase.com](https://supabase.com)
+2. Copy the Postgres **URI** (Settings → Database)
+3. Set in `.env` or Render Environment:
+
+```env
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@db.xxxx.supabase.co:5432/postgres
+```
+
+4. `npm start` — console shows `[db] postgres → …`  
+5. Optional SQL: [`supabase/schema.sql`](./supabase/schema.sql) (auto-migrated on boot by default)
+
+Full steps: **[SUPABASE.md](./SUPABASE.md)**
 
 ### Later: AWS sketch
 1. Run this Node app on **EC2**, **Lightsail**, or **Elastic Beanstalk**
@@ -83,17 +100,12 @@ You do **not** need AWS to run this project.
 3. Point storage at **RDS Postgres** or **DynamoDB** when traffic grows
 4. Put **HTTPS** in front (ALB / CloudFront)
 
-### Later: Supabase
-1. Create a free project at supabase.com
-2. Create `users` + `readings` tables
-3. Replace `server/db.js` helpers with Postgres queries (`pg` package)
-
 ## Security model
 
 - Browser only talks to **your server** (`/api/...`)
 - Server connects to HiveMQ and **saves every message**
 - Dashboard gets live updates over **SSE** (`/api/stream`)
-- User passwords: **bcrypt hashes** in the DB file
+- User passwords: **bcrypt hashes** in the DB (file or Supabase)
 - MQTT password: **`.env` only** (gitignored)
 
 ## API (after login)
@@ -129,14 +141,15 @@ Topic: `sensors/h2/demo`
 }
 ```
 
-## Config
+## Config   mqttstest/data/
 
 Edit `.env` (see `.env.example`):
 
 - `ADMIN_USERNAME` / `ADMIN_PASSWORD`
 - `JWT_SECRET` (long random string)
-- **MQTT (EMQX public):** `MQTT_URL=mqtts://broker.emqx.io:8883`, `MQTT_TOPIC=sensors/h2/demo`
-- Username/password optional on the public broker (leave empty)
+- **MQTT (HiveMQ Cloud):** `MQTT_URL=wss://a14e3e2c25c846ec83851762997cbf7f.s1.eu.hivemq.cloud:8884/mqtt`, `MQTT_TOPIC=sensors/h2/demo`
+- Username `HQ` + password in `.env` / Render Environment (never commit the password)
+- App port: `PORT=3000`
 - Full MQTT notes: **[MQTT.md](./MQTT.md)**
 
 ## Domain docs (`novatrixiot.in`)

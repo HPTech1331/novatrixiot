@@ -48,7 +48,7 @@ function buildStatus({
   let hint = null;
   if (!configured || state === "disabled") {
     hint =
-      "Set MQTT_URL and MQTT_TOPIC in Render → Environment, then Manual Deploy. Example: MQTT_URL=mqtts://broker.emqx.io:8883 MQTT_TOPIC=sensors/h2/demo";
+      "Set MQTT_URL, MQTT_USERNAME, MQTT_PASSWORD, MQTT_TOPIC in Render → Environment, then Manual Deploy. Example: MQTT_URL=wss://….s1.eu.hivemq.cloud:8884/mqtt MQTT_TOPIC=sensors/h2/demo";
   } else if (state === "error" && lastError) {
     hint = lastError;
   } else if (state === "connecting" || state === "reconnecting") {
@@ -124,7 +124,7 @@ function startMqttIngest({
   if (!normalizedUrl) {
     console.warn("[mqtt] MQTT_URL missing — ingest disabled");
     console.warn(
-      "[mqtt] On Render: Dashboard → your service → Environment → add MQTT_URL=mqtts://broker.emqx.io:8883 and MQTT_TOPIC=sensors/h2/demo"
+      "[mqtt] On Render: Dashboard → Environment → set MQTT_URL (HiveMQ wss://…:8884/mqtt), MQTT_USERNAME=HQ, MQTT_PASSWORD, MQTT_TOPIC=sensors/h2/demo"
     );
     const status = buildStatus({
       state: "disabled",
@@ -300,23 +300,28 @@ function startMqttIngest({
       `[mqtt] message #${messageCount} on ${msgTopic} (${payloadText.length} bytes)`
     );
 
-    let reading = null;
-    try {
-      reading = db.insertReading(msgTopic, payloadText, parsed);
-      if (typeof onReading === "function") onReading(reading);
-    } catch (err) {
-      console.error("[mqtt] failed to save reading:", err.message);
-    }
-
-    // Always ACK when anything arrives on the subscribed topic
-    try {
-      publishAck(msgTopic, reading, parsed);
-    } catch (err) {
-      lastAckError = err.message || "ACK error";
-      console.error("[mqtt] ACK error:", lastAckError);
-    }
-
-    emit(getStatus());
+    // insertReading is async (file or Postgres)
+    Promise.resolve(db.insertReading(msgTopic, payloadText, parsed))
+      .then((reading) => {
+        if (typeof onReading === "function") onReading(reading);
+        try {
+          publishAck(msgTopic, reading, parsed);
+        } catch (err) {
+          lastAckError = err.message || "ACK error";
+          console.error("[mqtt] ACK error:", lastAckError);
+        }
+        emit(getStatus());
+      })
+      .catch((err) => {
+        console.error("[mqtt] failed to save reading:", err.message);
+        try {
+          publishAck(msgTopic, null, parsed);
+        } catch (ackErr) {
+          lastAckError = ackErr.message || "ACK error";
+          console.error("[mqtt] ACK error:", lastAckError);
+        }
+        emit(getStatus());
+      });
   });
 
   // initial status for SSE clients that connect early

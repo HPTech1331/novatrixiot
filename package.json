@@ -2,7 +2,7 @@
   "name": "h2-live-sensors",
   "version": "1.0.0",
   "private": true,
-  "description": "H2 sensor dashboard with login, local DB storage, and MQTT ingest",
+  "description": "H2 sensor dashboard with login, file or Supabase Postgres DB, and MQTT ingest",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
@@ -26,6 +26,7 @@
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
     "localtunnel": "^2.0.2",
-    "mqtt": "^5.10.1"
+    "mqtt": "^5.10.1",
+    "pg": "^8.23.1"
   }
 }
