@@ -1,0 +1,64 @@
+# GitHub Actions — syntax + module smoke + short boot check
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  check:
+    name: Build check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install production dependencies
+        run: npm ci --omit=dev
+
+      - name: Syntax check (server + scripts)
+        run: |
+          node --check server/index.js
+          node --check server/db.js
+          node --check server/dbFile.js
+          node --check server/dbPostgres.js
+          node --check server/dbShared.js
+          node --check server/mqttService.js
+          node --check server/samplePayload.js
+          node --check scripts/smoke-load.js
+          node --check scripts/start-prod-check.js
+          node --check scripts/healthcheck.js
+          node --check scripts/login-smoke.js
+          node --check scripts/replay.js
+          node --check scripts/reset-admin.js
+          node --check scripts/public.js
+          node --check app.js
+          node --check history.js
+          node --check login.js
+
+      - name: Module smoke
+        run: npm run smoke
+
+      - name: Deploy boot check
+        env:
+          # Force file DB in CI (no secrets / no external Postgres)
+          DATABASE_URL: ""
+          SUPABASE_DB_URL: ""
+          POSTGRES_URL: ""
+          MQTT_URL: ""
+          JWT_SECRET: ci-test-secret-not-for-production
+          ADMIN_USERNAME: admin
+          ADMIN_PASSWORD: ChangeMe123!
+          COOKIE_SECURE: "false"
+          HOST: 127.0.0.1
+        run: npm run deploy-check

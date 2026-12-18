@@ -14,10 +14,11 @@
     "git-push": "node scripts/git-setup-push.js",
     "replay": "node scripts/replay.js",
     "reset-admin": "node scripts/reset-admin.js",
-    "login-smoke": "node scripts/login-smoke.js"
+    "login-smoke": "node scripts/login-smoke.js",
+    "ci": "node --check server/index.js && node scripts/smoke-load.js && node scripts/start-prod-check.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": "20.x"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -25,7 +26,6 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "localtunnel": "^2.0.2",
     "mqtt": "^5.10.1",
     "pg": "^8.23.1"
   }

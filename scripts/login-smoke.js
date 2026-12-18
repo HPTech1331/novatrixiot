@@ -78,12 +78,18 @@ async function waitHealth(child, tries = 40) {
 }
 
 async function main() {
-  // Reset DB password before starting server child
+  // Reset DB password before starting server child (must init pool/file first)
   const db = require("../server/db");
-  const reset = db.forceSetAdminPassword(username, password);
-  const user = db.findUserByUsername(username);
-  const ok = Boolean(user && db.verifyPassword(user, password));
-  console.log("[login-smoke] reset", { ...reset, ok, dbPath: db.dbPath });
+  await db.init();
+  const reset = await db.forceSetAdminPassword(username, password);
+  const user = await db.findUserByUsername(username);
+  const ok = Boolean(user && (await db.verifyPassword(user, password)));
+  console.log("[login-smoke] reset", {
+    ...reset,
+    ok,
+    dbPath: db.dbPath,
+    driver: db.getInfo()?.driver,
+  });
   if (!ok) {
     console.error("[login-smoke] password still invalid after reset");
     process.exit(1);
@@ -117,7 +123,7 @@ async function main() {
 
     const bad = await request("POST", "/api/login", {
       username,
-      password: "definitely-wrong-password",
+      password: "not-the-real-password",
     });
     console.log("[login-smoke] bad password", bad.status, bad.data?.error);
 
@@ -155,7 +161,6 @@ async function main() {
       JSON.stringify(
         {
           username,
-          password,
           localUrl: "http://localhost:3000/login.html",
           smokeUrl: `http://127.0.0.1:${port}/login.html`,
         },
@@ -184,4 +189,7 @@ async function main() {
   }
 }
 
-main();
+main().catch((err) => {
+  console.error("[login-smoke] fatal", err.message || err);
+  process.exit(1);
+});

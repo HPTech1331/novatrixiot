@@ -1,0 +1,1 @@
+id,topic,device,payload_json,inlet_temp,outlet_temp,outlet_rh,curing_time,compressor_rpm,compressor_status,damper_position,machine_status,total_run_time,mode,total_kwh,received_at,received_ms
