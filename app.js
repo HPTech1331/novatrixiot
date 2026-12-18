@@ -66,12 +66,14 @@
   const DEVICE_ALIASES = ["device", "deviceId", "device_id", "id", "Device", "DeviceId"];
 
   const CONFIG_KEY = "h2-sensor-config";
+  const DAMPER_BAND_COUNT = 4;
+  const RH_BAND_COUNT = 8;
+  const TEMP_BAND_COUNT = 8;
 
   const els = {
     connBadge: $("connBadge"),
     connLabel: $("connLabel"),
     deviceName: $("deviceName"),
-    deviceTopic: $("deviceTopic"),
     statusPill: $("statusPill"),
     statusText: $("statusText"),
     heroMode: $("heroMode"),
@@ -84,27 +86,37 @@
     configForm: $("configForm"),
     configCloseBtn: $("configCloseBtn"),
     cfgDeviceName: $("cfgDeviceName"),
-    cfgMaxHistory: $("cfgMaxHistory"),
+    machineControlSection: document.querySelector(".machine-control-section"),
+    cfgStartOnBtn: $("cfgStartOnBtn"),
+    cfgStartOffBtn: $("cfgStartOffBtn"),
+    cfgRunModeManualBtn: $("cfgRunModeManualBtn"),
+    cfgRunModeTempBtn: $("cfgRunModeTempBtn"),
+    cfgRunModeRhBtn: $("cfgRunModeRhBtn"),
+    cfgEmergencyStopBtn: $("cfgEmergencyStopBtn"),
+    cfgMachineStatusHint: $("cfgMachineStatusHint"),
+    cfgMachineStart: $("cfgMachineStart"),
+    cfgRunMode: $("cfgRunMode"),
     cfgControlMode: $("cfgControlMode"),
     cfgModeManualBtn: $("cfgModeManualBtn"),
     cfgModeAutomationBtn: $("cfgModeAutomationBtn"),
+    cfgModeDamperBtn: $("cfgModeDamperBtn"),
     manualConfigPanel: $("manualConfigPanel"),
     automationConfigPanel: $("automationConfigPanel"),
+    automationTypeChooser: $("automationTypeChooser"),
+    automationTempPanel: $("automationTempPanel"),
+    automationRhPanel: $("automationRhPanel"),
+    cfgAutoTempOptionBtn: $("cfgAutoTempOptionBtn"),
+    cfgAutoRhOptionBtn: $("cfgAutoRhOptionBtn"),
+    cfgAutoTempBackBtn: $("cfgAutoTempBackBtn"),
+    cfgAutoRhBackBtn: $("cfgAutoRhBackBtn"),
+    damperConfigPanel: $("damperConfigPanel"),
     cfgManualInletTemp: $("cfgManualInletTemp"),
     cfgManualInletRh: $("cfgManualInletRh"),
     cfgManualOutletTemp: $("cfgManualOutletTemp"),
     cfgManualOutletRh: $("cfgManualOutletRh"),
-    cfgTempAutoEnabled: $("cfgTempAutoEnabled"),
-    cfgTempInletTarget: $("cfgTempInletTarget"),
-    cfgTempOutletTarget: $("cfgTempOutletTarget"),
-    cfgTempHysteresis: $("cfgTempHysteresis"),
-    cfgRhAutoEnabled: $("cfgRhAutoEnabled"),
-    cfgRhTarget: $("cfgRhTarget"),
-    cfgRhHysteresis: $("cfgRhHysteresis"),
-    cfgDamperMode: $("cfgDamperMode"),
-    cfgDamperPosition: $("cfgDamperPosition"),
-    cfgDamperMin: $("cfgDamperMin"),
-    cfgDamperMax: $("cfgDamperMax"),
+    cfgTempTable: $("cfgTempTable"),
+    cfgRhTable: $("cfgRhTable"),
+    cfgDamperTable: $("cfgDamperTable"),
     toast: $("toast"),
     clock: $("clock"),
     themeToggle: $("themeToggle"),
@@ -147,6 +159,28 @@
     return value === "automation" ? "automation" : "manual";
   }
 
+  function normalizeMachineStart(value) {
+    const raw = String(value ?? "").trim().toLowerCase();
+    if (raw === "on" || raw === "true" || raw === "1" || raw === "start" || raw === "running") {
+      return "on";
+    }
+    return "off";
+  }
+
+  function normalizeRunMode(value) {
+    const raw = String(value ?? "").trim().toLowerCase();
+    if (raw === "temp" || raw === "temperature") return "temp";
+    if (raw === "rh" || raw === "humidity") return "rh";
+    return "manual";
+  }
+
+  function runModeLabel(mode) {
+    const normalized = normalizeRunMode(mode);
+    if (normalized === "temp") return "Temp";
+    if (normalized === "rh") return "RH";
+    return "Manual";
+  }
+
   function normalizeManualSetpoints(cfg = {}) {
     const source = cfg.manualSetpoints && typeof cfg.manualSetpoints === "object" ? cfg.manualSetpoints : cfg;
     return {
@@ -157,41 +191,351 @@
     };
   }
 
-  function normalizeAutomation(cfg = {}) {
-    const damperMode = cfg.damperMode === "manual" ? "manual" : "auto";
-    let damperMin = toOptionalNumber(cfg.damperMin);
-    let damperMax = toOptionalNumber(cfg.damperMax);
-    if (damperMin !== null) damperMin = Math.min(100, Math.max(0, damperMin));
-    if (damperMax !== null) damperMax = Math.min(100, Math.max(0, damperMax));
-    if (damperMin !== null && damperMax !== null && damperMin > damperMax) {
-      const swap = damperMin;
-      damperMin = damperMax;
-      damperMax = swap;
+  function emptyDamperBand() {
+    return {
+      tempDiffMin: null,
+      tempDiffMax: null,
+      dam1Position: null,
+      dam2Position: null,
+    };
+  }
+
+  function normalizeDamperBand(raw = {}) {
+    let tempDiffMin = toOptionalNumber(
+      raw.tempDiffMin ?? raw.temp_diff_min ?? raw.tempDiffLow ?? raw.tempMin
+    );
+    let tempDiffMax = toOptionalNumber(
+      raw.tempDiffMax ?? raw.temp_diff_max ?? raw.tempDiffHigh ?? raw.tempMax
+    );
+    if (tempDiffMin !== null && tempDiffMax !== null && tempDiffMin > tempDiffMax) {
+      const swap = tempDiffMin;
+      tempDiffMin = tempDiffMax;
+      tempDiffMax = swap;
     }
 
-    let damperPosition = toOptionalNumber(cfg.damperPosition);
-    if (damperPosition !== null) damperPosition = Math.min(100, Math.max(0, damperPosition));
+    return {
+      tempDiffMin,
+      tempDiffMax,
+      dam1Position: clampPercent(
+        toOptionalNumber(raw.dam1Position ?? raw.dam1 ?? raw.damper1 ?? raw.dam1Pos)
+      ),
+      dam2Position: clampPercent(
+        toOptionalNumber(raw.dam2Position ?? raw.dam2 ?? raw.damper2 ?? raw.dam2Pos)
+      ),
+    };
+  }
+
+  function normalizeDamperSettings(cfg = {}) {
+    const source =
+      cfg.damperSettings && typeof cfg.damperSettings === "object" ? cfg.damperSettings : {};
+    const rawBands = Array.isArray(cfg.damperBands)
+      ? cfg.damperBands
+      : Array.isArray(source.bands)
+        ? source.bands
+        : null;
+
+    const bands = [];
+    if (rawBands) {
+      for (let i = 0; i < DAMPER_BAND_COUNT; i += 1) {
+        bands.push(normalizeDamperBand(rawBands[i] || {}));
+      }
+      return { bands };
+    }
+
+    // Migrate older single-position damper config into the first band.
+    const legacyPosition = toOptionalNumber(cfg.damperPosition ?? source.position);
+    const legacyMin = toOptionalNumber(cfg.damperMin ?? source.min);
+    const legacyMax = toOptionalNumber(cfg.damperMax ?? source.max);
+    for (let i = 0; i < DAMPER_BAND_COUNT; i += 1) {
+      bands.push(emptyDamperBand());
+    }
+    if (legacyPosition !== null || legacyMin !== null || legacyMax !== null) {
+      bands[0] = normalizeDamperBand({
+        tempDiffMin: legacyMin,
+        tempDiffMax: legacyMax,
+        dam1Position: legacyPosition,
+        dam2Position: null,
+      });
+    }
+    return { bands };
+  }
+
+  function readDamperBandsFromForm() {
+    const bands = [];
+    for (let i = 0; i < DAMPER_BAND_COUNT; i += 1) {
+      bands.push({
+        tempDiffMin: $(`cfgDamperTempMin${i}`)?.value,
+        tempDiffMax: $(`cfgDamperTempMax${i}`)?.value,
+        dam1Position: $(`cfgDamperDam1${i}`)?.value,
+        dam2Position: $(`cfgDamperDam2${i}`)?.value,
+      });
+    }
+    return bands;
+  }
+
+  function fillDamperBandsForm(bands) {
+    const list = Array.isArray(bands) ? bands : [];
+    for (let i = 0; i < DAMPER_BAND_COUNT; i += 1) {
+      const band = list[i] || emptyDamperBand();
+      setInputValue($(`cfgDamperTempMin${i}`), band.tempDiffMin);
+      setInputValue($(`cfgDamperTempMax${i}`), band.tempDiffMax);
+      setInputValue($(`cfgDamperDam1${i}`), band.dam1Position);
+      setInputValue($(`cfgDamperDam2${i}`), band.dam2Position);
+    }
+  }
+
+  function emptyRhBand() {
+    return {
+      tempDiffMin: null,
+      tempDiffMax: null,
+      outletRhMin: null,
+      outletRhMax: null,
+      tempSetpoint1: null,
+      tempSetpoint2: null,
+      tempHoldTime: null,
+    };
+  }
+
+  function normalizeRhBand(raw = {}) {
+    let tempDiffMin = toOptionalNumber(
+      raw.tempDiffMin ?? raw.temp_diff_min ?? raw.tempDiffLow ?? raw.tempMin
+    );
+    let tempDiffMax = toOptionalNumber(
+      raw.tempDiffMax ?? raw.temp_diff_max ?? raw.tempDiffHigh ?? raw.tempMax
+    );
+    if (tempDiffMin !== null && tempDiffMax !== null && tempDiffMin > tempDiffMax) {
+      const swap = tempDiffMin;
+      tempDiffMin = tempDiffMax;
+      tempDiffMax = swap;
+    }
+
+    let outletRhMin = clampPercent(
+      toOptionalNumber(raw.outletRhMin ?? raw.outlet_rh_min ?? raw.rhMin ?? raw.outletRhLow)
+    );
+    let outletRhMax = clampPercent(
+      toOptionalNumber(raw.outletRhMax ?? raw.outlet_rh_max ?? raw.rhMax ?? raw.outletRhHigh)
+    );
+    if (outletRhMin !== null && outletRhMax !== null && outletRhMin > outletRhMax) {
+      const swap = outletRhMin;
+      outletRhMin = outletRhMax;
+      outletRhMax = swap;
+    }
+
+    const holdRaw = toOptionalNumber(
+      raw.tempHoldTime ?? raw.temp_hold_time ?? raw.holdTime ?? raw.hold_time
+    );
+
+    return {
+      tempDiffMin,
+      tempDiffMax,
+      outletRhMin,
+      outletRhMax,
+      tempSetpoint1: toOptionalNumber(
+        raw.tempSetpoint1 ?? raw.temp_setpoint_1 ?? raw.tempSetpoint ?? raw.setpoint1
+      ),
+      tempSetpoint2: toOptionalNumber(
+        raw.tempSetpoint2 ?? raw.temp_setpoint_2 ?? raw.setpoint2
+      ),
+      tempHoldTime: holdRaw !== null && holdRaw < 0 ? 0 : holdRaw,
+    };
+  }
+
+  function normalizeRhAutomation(cfg = {}) {
+    const source = cfg.rhAutomation && typeof cfg.rhAutomation === "object" ? cfg.rhAutomation : {};
+    const enabled = Boolean(cfg.rhAutoEnabled ?? source.enabled);
+    const rawBands = Array.isArray(cfg.rhBands)
+      ? cfg.rhBands
+      : Array.isArray(source.bands)
+        ? source.bands
+        : null;
+
+    const bands = [];
+    if (rawBands) {
+      for (let i = 0; i < RH_BAND_COUNT; i += 1) {
+        bands.push(normalizeRhBand(rawBands[i] || {}));
+      }
+      return { enabled, bands };
+    }
+
+    for (let i = 0; i < RH_BAND_COUNT; i += 1) {
+      bands.push(emptyRhBand());
+    }
+
+    // Migrate older single target/hysteresis RH config into the first band.
+    const legacyTarget = toOptionalNumber(cfg.rhTarget ?? source.target);
+    const legacyHysteresis = toOptionalNumber(cfg.rhHysteresis ?? source.hysteresis);
+    if (legacyTarget !== null || legacyHysteresis !== null) {
+      const half = legacyHysteresis !== null ? Math.abs(legacyHysteresis) : null;
+      bands[0] = normalizeRhBand({
+        outletRhMin: half !== null && legacyTarget !== null ? legacyTarget - half : legacyTarget,
+        outletRhMax: half !== null && legacyTarget !== null ? legacyTarget + half : legacyTarget,
+      });
+    }
+
+    return { enabled, bands };
+  }
+
+  function readRhBandsFromForm() {
+    const bands = [];
+    for (let i = 0; i < RH_BAND_COUNT; i += 1) {
+      bands.push({
+        tempDiffMin: $(`cfgRhTempMin${i}`)?.value,
+        tempDiffMax: $(`cfgRhTempMax${i}`)?.value,
+        outletRhMin: $(`cfgRhOutletMin${i}`)?.value,
+        outletRhMax: $(`cfgRhOutletMax${i}`)?.value,
+        tempSetpoint1: $(`cfgRhTempSp1${i}`)?.value,
+        tempSetpoint2: $(`cfgRhTempSp2${i}`)?.value,
+        tempHoldTime: $(`cfgRhHold${i}`)?.value,
+      });
+    }
+    return bands;
+  }
+
+  function fillRhBandsForm(bands) {
+    const list = Array.isArray(bands) ? bands : [];
+    for (let i = 0; i < RH_BAND_COUNT; i += 1) {
+      const band = list[i] || emptyRhBand();
+      setInputValue($(`cfgRhTempMin${i}`), band.tempDiffMin);
+      setInputValue($(`cfgRhTempMax${i}`), band.tempDiffMax);
+      setInputValue($(`cfgRhOutletMin${i}`), band.outletRhMin);
+      setInputValue($(`cfgRhOutletMax${i}`), band.outletRhMax);
+      setInputValue($(`cfgRhTempSp1${i}`), band.tempSetpoint1);
+      setInputValue($(`cfgRhTempSp2${i}`), band.tempSetpoint2);
+      setInputValue($(`cfgRhHold${i}`), band.tempHoldTime);
+    }
+  }
+
+  function emptyTempBand() {
+    return {
+      tempDiffMin: null,
+      tempDiffMax: null,
+      inletTarget: null,
+      outletTarget: null,
+      hysteresis: null,
+      holdTime: null,
+    };
+  }
+
+  function normalizeTempBand(raw = {}) {
+    let tempDiffMin = toOptionalNumber(
+      raw.tempDiffMin ?? raw.temp_diff_min ?? raw.tempDiffLow ?? raw.tempMin
+    );
+    let tempDiffMax = toOptionalNumber(
+      raw.tempDiffMax ?? raw.temp_diff_max ?? raw.tempDiffHigh ?? raw.tempMax
+    );
+    if (tempDiffMin !== null && tempDiffMax !== null && tempDiffMin > tempDiffMax) {
+      const swap = tempDiffMin;
+      tempDiffMin = tempDiffMax;
+      tempDiffMax = swap;
+    }
+
+    const hystRaw = toOptionalNumber(
+      raw.hysteresis ?? raw.hyst ?? raw.tempHysteresis ?? raw.temp_hysteresis
+    );
+    const holdRaw = toOptionalNumber(
+      raw.holdTime ?? raw.hold_time ?? raw.tempHoldTime ?? raw.temp_hold_time
+    );
+
+    return {
+      tempDiffMin,
+      tempDiffMax,
+      inletTarget: toOptionalNumber(
+        raw.inletTarget ?? raw.inlet_target ?? raw.inletTemp ?? raw.inlet_temp
+      ),
+      outletTarget: toOptionalNumber(
+        raw.outletTarget ?? raw.outlet_target ?? raw.outletTemp ?? raw.outlet_temp
+      ),
+      hysteresis: hystRaw !== null && hystRaw < 0 ? 0 : hystRaw,
+      holdTime: holdRaw !== null && holdRaw < 0 ? 0 : holdRaw,
+    };
+  }
+
+  function normalizeTempAutomation(cfg = {}) {
+    const source =
+      cfg.tempAutomation && typeof cfg.tempAutomation === "object" ? cfg.tempAutomation : {};
+    const enabled = Boolean(cfg.tempAutoEnabled ?? source.enabled);
+    const rawBands = Array.isArray(cfg.tempBands)
+      ? cfg.tempBands
+      : Array.isArray(source.bands)
+        ? source.bands
+        : null;
+
+    const bands = [];
+    if (rawBands) {
+      for (let i = 0; i < TEMP_BAND_COUNT; i += 1) {
+        bands.push(normalizeTempBand(rawBands[i] || {}));
+      }
+      return { enabled, bands };
+    }
+
+    for (let i = 0; i < TEMP_BAND_COUNT; i += 1) {
+      bands.push(emptyTempBand());
+    }
+
+    // Migrate older single inlet/outlet/hysteresis temp config into the first band.
+    const legacyInlet = toOptionalNumber(cfg.tempInletTarget ?? source.inletTarget);
+    const legacyOutlet = toOptionalNumber(cfg.tempOutletTarget ?? source.outletTarget);
+    const legacyHysteresis = toOptionalNumber(cfg.tempHysteresis ?? source.hysteresis);
+    if (legacyInlet !== null || legacyOutlet !== null || legacyHysteresis !== null) {
+      bands[0] = normalizeTempBand({
+        inletTarget: legacyInlet,
+        outletTarget: legacyOutlet,
+        hysteresis: legacyHysteresis ?? 1,
+      });
+    }
+
+    return { enabled, bands };
+  }
+
+  function readTempBandsFromForm() {
+    const bands = [];
+    for (let i = 0; i < TEMP_BAND_COUNT; i += 1) {
+      bands.push({
+        tempDiffMin: $(`cfgTempDiffMin${i}`)?.value,
+        tempDiffMax: $(`cfgTempDiffMax${i}`)?.value,
+        inletTarget: $(`cfgTempInlet${i}`)?.value,
+        outletTarget: $(`cfgTempOutlet${i}`)?.value,
+        hysteresis: $(`cfgTempHyst${i}`)?.value,
+        holdTime: $(`cfgTempHold${i}`)?.value,
+      });
+    }
+    return bands;
+  }
+
+  function fillTempBandsForm(bands) {
+    const list = Array.isArray(bands) ? bands : [];
+    for (let i = 0; i < TEMP_BAND_COUNT; i += 1) {
+      const band = list[i] || emptyTempBand();
+      setInputValue($(`cfgTempDiffMin${i}`), band.tempDiffMin);
+      setInputValue($(`cfgTempDiffMax${i}`), band.tempDiffMax);
+      setInputValue($(`cfgTempInlet${i}`), band.inletTarget);
+      setInputValue($(`cfgTempOutlet${i}`), band.outletTarget);
+      setInputValue($(`cfgTempHyst${i}`), band.hysteresis);
+      setInputValue($(`cfgTempHold${i}`), band.holdTime);
+    }
+  }
+
+  function normalizeAutomation(cfg = {}) {
+    const tempAutomation = normalizeTempAutomation(cfg);
+    const rhAutomation = normalizeRhAutomation(cfg);
+
+    // Only one automation type can be active at a time.
+    if (tempAutomation.enabled && rhAutomation.enabled) {
+      const prefer = String(cfg.preferAutomation || "").toLowerCase();
+      if (prefer === "rh") {
+        tempAutomation.enabled = false;
+      } else {
+        // Default: keep temperature, turn RH off (also covers prefer === "temp").
+        rhAutomation.enabled = false;
+      }
+    }
 
     return {
       controlMode: normalizeControlMode(cfg.controlMode),
       manualSetpoints: normalizeManualSetpoints(cfg),
-      tempAutomation: {
-        enabled: Boolean(cfg.tempAutoEnabled ?? cfg.tempAutomation?.enabled),
-        inletTarget: toOptionalNumber(cfg.tempInletTarget ?? cfg.tempAutomation?.inletTarget),
-        outletTarget: toOptionalNumber(cfg.tempOutletTarget ?? cfg.tempAutomation?.outletTarget),
-        hysteresis: toOptionalNumber(cfg.tempHysteresis ?? cfg.tempAutomation?.hysteresis) ?? 1,
-      },
-      rhAutomation: {
-        enabled: Boolean(cfg.rhAutoEnabled ?? cfg.rhAutomation?.enabled),
-        target: toOptionalNumber(cfg.rhTarget ?? cfg.rhAutomation?.target),
-        hysteresis: toOptionalNumber(cfg.rhHysteresis ?? cfg.rhAutomation?.hysteresis) ?? 2,
-      },
-      damperSettings: {
-        mode: damperMode || cfg.damperSettings?.mode || "auto",
-        position: damperPosition ?? toOptionalNumber(cfg.damperSettings?.position) ?? 50,
-        min: damperMin ?? toOptionalNumber(cfg.damperSettings?.min) ?? 0,
-        max: damperMax ?? toOptionalNumber(cfg.damperSettings?.max) ?? 100,
-      },
+      tempAutomation,
+      rhAutomation,
+      damperSettings: normalizeDamperSettings(cfg),
     };
   }
 
@@ -202,6 +546,9 @@
     history: [],
     maxHistory: Math.min(Math.max(Number(savedConfig.maxHistory) || 40, 5), 200),
     deviceNameOverride: typeof savedConfig.deviceName === "string" ? savedConfig.deviceName.trim() : "",
+    machineStart: normalizeMachineStart(savedConfig.machineStart),
+    runMode: normalizeRunMode(savedConfig.runMode ?? savedConfig.automationMode),
+    emergencyStop: Boolean(savedConfig.emergencyStop),
     controlMode: savedAutomation.controlMode,
     manualSetpoints: savedAutomation.manualSetpoints,
     tempAutomation: savedAutomation.tempAutomation,
@@ -211,6 +558,22 @@
     user: null,
     stream: null,
   };
+
+  if (state.runMode === "manual") {
+    state.controlMode = "manual";
+  } else {
+    state.controlMode = "automation";
+    if (state.runMode === "temp") {
+      state.tempAutomation = { ...state.tempAutomation, enabled: true };
+      state.rhAutomation = { ...state.rhAutomation, enabled: false };
+    } else if (state.runMode === "rh") {
+      state.rhAutomation = { ...state.rhAutomation, enabled: true };
+      state.tempAutomation = { ...state.tempAutomation, enabled: false };
+    }
+  }
+  if (state.emergencyStop) {
+    state.machineStart = "off";
+  }
 
   function setStatus(kind, label) {
     els.connBadge.className = `status-badge ${kind}`;
@@ -370,7 +733,6 @@
     }
 
     els.lastUpdate.textContent = formatTime(ts);
-    if (reading.topic) els.deviceTopic.textContent = reading.topic;
 
     updateBoxes(data);
     pushHistory(data, ts);
@@ -381,49 +743,195 @@
     el.value = value === null || value === undefined ? "" : String(value);
   }
 
-  function setControlModeUI(mode) {
-    const next = normalizeControlMode(mode);
-    if (els.cfgControlMode) els.cfgControlMode.value = next;
+  function setAutomationSubView(view) {
+    const next = view === "temp" || view === "rh" ? view : "chooser";
+    const showChooser = next === "chooser";
+    const showTemp = next === "temp";
+    const showRh = next === "rh";
 
-    const isManual = next === "manual";
+    if (els.automationTypeChooser) els.automationTypeChooser.hidden = !showChooser;
+    if (els.automationTempPanel) els.automationTempPanel.hidden = !showTemp;
+    if (els.automationRhPanel) els.automationRhPanel.hidden = !showRh;
+
+    if (els.cfgAutoTempOptionBtn) {
+      els.cfgAutoTempOptionBtn.classList.toggle("is-active", showTemp);
+      els.cfgAutoTempOptionBtn.setAttribute("aria-pressed", showTemp ? "true" : "false");
+    }
+    if (els.cfgAutoRhOptionBtn) {
+      els.cfgAutoRhOptionBtn.classList.toggle("is-active", showRh);
+      els.cfgAutoRhOptionBtn.setAttribute("aria-pressed", showRh ? "true" : "false");
+    }
+  }
+
+  function setControlModeUI(mode) {
+    // "damper" is a settings panel tab only — control mode stays manual/automation
+    const section = mode === "damper" ? "damper" : normalizeControlMode(mode);
+    if (section !== "damper" && els.cfgControlMode) {
+      els.cfgControlMode.value = section;
+    }
+
+    const isManual = section === "manual";
+    const isAutomation = section === "automation";
+    const isDamper = section === "damper";
+
     if (els.manualConfigPanel) els.manualConfigPanel.hidden = !isManual;
-    if (els.automationConfigPanel) els.automationConfigPanel.hidden = isManual;
+    if (els.automationConfigPanel) els.automationConfigPanel.hidden = !isAutomation;
+    if (els.damperConfigPanel) els.damperConfigPanel.hidden = !isDamper;
+
+    // Automation always starts on the Temp / RH chooser
+    if (isAutomation) setAutomationSubView("chooser");
+    else setAutomationSubView("chooser");
 
     if (els.cfgModeManualBtn) {
       els.cfgModeManualBtn.classList.toggle("is-active", isManual);
       els.cfgModeManualBtn.setAttribute("aria-selected", isManual ? "true" : "false");
     }
     if (els.cfgModeAutomationBtn) {
-      els.cfgModeAutomationBtn.classList.toggle("is-active", !isManual);
-      els.cfgModeAutomationBtn.setAttribute("aria-selected", isManual ? "false" : "true");
+      els.cfgModeAutomationBtn.classList.toggle("is-active", isAutomation);
+      els.cfgModeAutomationBtn.setAttribute("aria-selected", isAutomation ? "true" : "false");
+    }
+    if (els.cfgModeDamperBtn) {
+      els.cfgModeDamperBtn.classList.toggle("is-active", isDamper);
+      els.cfgModeDamperBtn.setAttribute("aria-selected", isDamper ? "true" : "false");
+    }
+  }
+
+  function updateMachineStatusHint() {
+    if (!els.cfgMachineStatusHint) return;
+    const startLabel = state.machineStart === "on" ? "ON" : "OFF";
+    const mode = runModeLabel(state.runMode);
+    const estop = state.emergencyStop ? " · EMERGENCY STOP" : "";
+    els.cfgMachineStatusHint.textContent = `Start ${startLabel} · Mode ${mode}${estop}`;
+  }
+
+  function setMachineStartUI(value, { clearEmergency = false } = {}) {
+    let next = normalizeMachineStart(value);
+    if (clearEmergency) state.emergencyStop = false;
+    if (state.emergencyStop) next = "off";
+    state.machineStart = next;
+
+    if (els.cfgMachineStart) els.cfgMachineStart.value = next;
+    if (els.cfgStartOnBtn) {
+      const on = next === "on";
+      els.cfgStartOnBtn.classList.toggle("is-active", on);
+      els.cfgStartOnBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    if (els.cfgStartOffBtn) {
+      const off = next !== "on";
+      els.cfgStartOffBtn.classList.toggle("is-active", off);
+      els.cfgStartOffBtn.setAttribute("aria-pressed", off ? "true" : "false");
+    }
+    if (els.cfgEmergencyStopBtn) {
+      els.cfgEmergencyStopBtn.classList.toggle("is-latched", Boolean(state.emergencyStop));
+    }
+    if (els.machineControlSection) {
+      els.machineControlSection.classList.toggle("is-emergency", Boolean(state.emergencyStop));
+    }
+    updateMachineStatusHint();
+  }
+
+  function applyRunModeToSettings(mode) {
+    const next = normalizeRunMode(mode);
+    state.runMode = next;
+    if (els.cfgRunMode) els.cfgRunMode.value = next;
+
+    if (els.cfgRunModeManualBtn) {
+      const active = next === "manual";
+      els.cfgRunModeManualBtn.classList.toggle("is-active", active);
+      els.cfgRunModeManualBtn.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    if (els.cfgRunModeTempBtn) {
+      const active = next === "temp";
+      els.cfgRunModeTempBtn.classList.toggle("is-active", active);
+      els.cfgRunModeTempBtn.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+    if (els.cfgRunModeRhBtn) {
+      const active = next === "rh";
+      els.cfgRunModeRhBtn.classList.toggle("is-active", active);
+      els.cfgRunModeRhBtn.setAttribute("aria-pressed", active ? "true" : "false");
+    }
+
+    if (next === "manual") {
+      state.controlMode = "manual";
+      state.tempAutomation = { ...state.tempAutomation, enabled: false };
+      state.rhAutomation = { ...state.rhAutomation, enabled: false };
+      setControlModeUI("manual");
+    } else if (next === "temp") {
+      state.controlMode = "automation";
+      state.tempAutomation = { ...state.tempAutomation, enabled: true };
+      state.rhAutomation = { ...state.rhAutomation, enabled: false };
+      setControlModeUI("automation");
+      setAutomationSubView("temp");
+    } else {
+      state.controlMode = "automation";
+      state.rhAutomation = { ...state.rhAutomation, enabled: true };
+      state.tempAutomation = { ...state.tempAutomation, enabled: false };
+      setControlModeUI("automation");
+      setAutomationSubView("rh");
+    }
+
+    updateMachineStatusHint();
+  }
+
+  function setRunModeUI(mode) {
+    applyRunModeToSettings(mode);
+  }
+
+  function persistMachineControls() {
+    const existing = loadConfig() || {};
+    saveConfig({
+      ...existing,
+      deviceName: state.deviceNameOverride,
+      maxHistory: state.maxHistory,
+      machineStart: state.machineStart,
+      runMode: state.runMode,
+      emergencyStop: state.emergencyStop,
+      controlMode: state.controlMode,
+      manualSetpoints: state.manualSetpoints,
+      tempAutomation: state.tempAutomation,
+      rhAutomation: state.rhAutomation,
+      damperSettings: state.damperSettings,
+    });
+  }
+
+  async function sendMachineCommand(extra = {}) {
+    const body = {
+      start: state.machineStart === "on",
+      mode: state.runMode,
+      emergencyStop: Boolean(state.emergencyStop),
+      ...extra,
+    };
+    try {
+      await api("/api/command", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+      return true;
+    } catch (err) {
+      // Local UI still works if command publish is unavailable.
+      console.warn("[command]", err.message || err);
+      return false;
     }
   }
 
   function fillConfigForm() {
     if (!els.configForm) return;
     els.cfgDeviceName.value = state.deviceNameOverride || "";
-    els.cfgMaxHistory.value = String(state.maxHistory);
 
-    setControlModeUI(state.controlMode);
+    setMachineStartUI(state.machineStart);
+    setRunModeUI(state.runMode);
+    setControlModeUI(state.controlMode === "automation" || state.runMode !== "manual" ? state.controlMode : state.controlMode);
 
     setInputValue(els.cfgManualInletTemp, state.manualSetpoints.inletTemp);
     setInputValue(els.cfgManualInletRh, state.manualSetpoints.inletRh);
     setInputValue(els.cfgManualOutletTemp, state.manualSetpoints.outletTemp);
     setInputValue(els.cfgManualOutletRh, state.manualSetpoints.outletRh);
 
-    els.cfgTempAutoEnabled.checked = Boolean(state.tempAutomation.enabled);
-    setInputValue(els.cfgTempInletTarget, state.tempAutomation.inletTarget);
-    setInputValue(els.cfgTempOutletTarget, state.tempAutomation.outletTarget);
-    setInputValue(els.cfgTempHysteresis, state.tempAutomation.hysteresis);
+    fillTempBandsForm(state.tempAutomation?.bands);
+    fillRhBandsForm(state.rhAutomation?.bands);
 
-    els.cfgRhAutoEnabled.checked = Boolean(state.rhAutomation.enabled);
-    setInputValue(els.cfgRhTarget, state.rhAutomation.target);
-    setInputValue(els.cfgRhHysteresis, state.rhAutomation.hysteresis);
-
-    els.cfgDamperMode.value = state.damperSettings.mode === "manual" ? "manual" : "auto";
-    setInputValue(els.cfgDamperPosition, state.damperSettings.position);
-    setInputValue(els.cfgDamperMin, state.damperSettings.min);
-    setInputValue(els.cfgDamperMax, state.damperSettings.max);
+    fillDamperBandsForm(state.damperSettings?.bands);
+    updateMachineStatusHint();
   }
 
   async function api(path, options = {}) {
@@ -525,7 +1033,6 @@
 
     try {
       const status = await api("/api/status");
-      if (status?.mqtt?.topic) els.deviceTopic.textContent = status.mqtt.topic;
       state.messages = Number(status.readings) || 0;
       els.msgCount.textContent = String(state.messages);
 
@@ -653,11 +1160,93 @@
     });
   }
 
+  if (els.cfgStartOnBtn) {
+    els.cfgStartOnBtn.addEventListener("click", async () => {
+      if (state.emergencyStop) {
+        toast("Clear emergency stop first (press OFF, then ON)", "warn");
+        return;
+      }
+      setMachineStartUI("on", { clearEmergency: true });
+      persistMachineControls();
+      const ok = await sendMachineCommand({ action: "start" });
+      toast(ok ? "Start ON sent" : "Start ON (local only)", ok ? "info" : "warn");
+    });
+  }
+  if (els.cfgStartOffBtn) {
+    els.cfgStartOffBtn.addEventListener("click", async () => {
+      setMachineStartUI("off", { clearEmergency: true });
+      persistMachineControls();
+      const ok = await sendMachineCommand({ action: "stop" });
+      toast(ok ? "Start OFF sent" : "Start OFF (local only)", ok ? "info" : "warn");
+    });
+  }
+  if (els.cfgRunModeManualBtn) {
+    els.cfgRunModeManualBtn.addEventListener("click", async () => {
+      setRunModeUI("manual");
+      persistMachineControls();
+      const ok = await sendMachineCommand({ action: "mode", mode: "manual" });
+      toast(ok ? "Mode: Manual" : "Mode: Manual (local)", ok ? "info" : "warn");
+    });
+  }
+  if (els.cfgRunModeTempBtn) {
+    els.cfgRunModeTempBtn.addEventListener("click", async () => {
+      setRunModeUI("temp");
+      persistMachineControls();
+      const ok = await sendMachineCommand({ action: "mode", mode: "temp" });
+      toast(ok ? "Mode: Temp automation" : "Mode: Temp (local)", ok ? "info" : "warn");
+    });
+  }
+  if (els.cfgRunModeRhBtn) {
+    els.cfgRunModeRhBtn.addEventListener("click", async () => {
+      setRunModeUI("rh");
+      persistMachineControls();
+      const ok = await sendMachineCommand({ action: "mode", mode: "rh" });
+      toast(ok ? "Mode: RH automation" : "Mode: RH (local)", ok ? "info" : "warn");
+    });
+  }
+  if (els.cfgEmergencyStopBtn) {
+    els.cfgEmergencyStopBtn.addEventListener("click", async () => {
+      state.emergencyStop = true;
+      setMachineStartUI("off");
+      persistMachineControls();
+      const ok = await sendMachineCommand({ action: "emergency_stop", emergencyStop: true, start: false });
+      toast(ok ? "EMERGENCY STOP sent" : "EMERGENCY STOP (local)", "error");
+    });
+  }
+
   if (els.cfgModeManualBtn) {
-    els.cfgModeManualBtn.addEventListener("click", () => setControlModeUI("manual"));
+    els.cfgModeManualBtn.addEventListener("click", () => {
+      setControlModeUI("manual");
+      setRunModeUI("manual");
+    });
   }
   if (els.cfgModeAutomationBtn) {
-    els.cfgModeAutomationBtn.addEventListener("click", () => setControlModeUI("automation"));
+    els.cfgModeAutomationBtn.addEventListener("click", () => {
+      setControlModeUI("automation");
+      if (state.runMode === "manual") setRunModeUI("temp");
+      else setRunModeUI(state.runMode);
+    });
+  }
+  if (els.cfgModeDamperBtn) {
+    els.cfgModeDamperBtn.addEventListener("click", () => setControlModeUI("damper"));
+  }
+  if (els.cfgAutoTempOptionBtn) {
+    els.cfgAutoTempOptionBtn.addEventListener("click", () => {
+      setAutomationSubView("temp");
+      setRunModeUI("temp");
+    });
+  }
+  if (els.cfgAutoRhOptionBtn) {
+    els.cfgAutoRhOptionBtn.addEventListener("click", () => {
+      setAutomationSubView("rh");
+      setRunModeUI("rh");
+    });
+  }
+  if (els.cfgAutoTempBackBtn) {
+    els.cfgAutoTempBackBtn.addEventListener("click", () => setAutomationSubView("chooser"));
+  }
+  if (els.cfgAutoRhBackBtn) {
+    els.cfgAutoRhBackBtn.addEventListener("click", () => setAutomationSubView("chooser"));
   }
 
   document.addEventListener("keydown", (event) => {
@@ -669,29 +1258,32 @@
   if (els.configForm) {
     els.configForm.addEventListener("submit", (event) => {
       event.preventDefault();
-      const maxHistory = Math.min(Math.max(Number(els.cfgMaxHistory.value) || 40, 5), 200);
+
       const deviceName = String(els.cfgDeviceName.value || "").trim();
+      const runMode = normalizeRunMode(els.cfgRunMode?.value || state.runMode);
+      const machineStart = state.emergencyStop
+        ? "off"
+        : normalizeMachineStart(els.cfgMachineStart?.value || state.machineStart);
+
+      const preferAutomation =
+        runMode === "rh" ? "rh" : runMode === "temp" ? "temp" : undefined;
       const automation = normalizeAutomation({
-        controlMode: els.cfgControlMode?.value || "manual",
+        controlMode: runMode === "manual" ? "manual" : "automation",
+        preferAutomation,
         manualInletTemp: els.cfgManualInletTemp?.value,
         manualInletRh: els.cfgManualInletRh?.value,
         manualOutletTemp: els.cfgManualOutletTemp?.value,
         manualOutletRh: els.cfgManualOutletRh?.value,
-        tempAutoEnabled: els.cfgTempAutoEnabled.checked,
-        tempInletTarget: els.cfgTempInletTarget.value,
-        tempOutletTarget: els.cfgTempOutletTarget.value,
-        tempHysteresis: els.cfgTempHysteresis.value,
-        rhAutoEnabled: els.cfgRhAutoEnabled.checked,
-        rhTarget: els.cfgRhTarget.value,
-        rhHysteresis: els.cfgRhHysteresis.value,
-        damperMode: els.cfgDamperMode.value,
-        damperPosition: els.cfgDamperPosition.value,
-        damperMin: els.cfgDamperMin.value,
-        damperMax: els.cfgDamperMax.value,
+        tempAutoEnabled: runMode === "temp",
+        tempBands: readTempBandsFromForm(),
+        rhAutoEnabled: runMode === "rh",
+        rhBands: readRhBandsFromForm(),
+        damperBands: readDamperBandsFromForm(),
       });
 
-      state.maxHistory = maxHistory;
       state.deviceNameOverride = deviceName;
+      state.machineStart = machineStart;
+      state.runMode = runMode;
       state.controlMode = automation.controlMode;
       state.manualSetpoints = automation.manualSetpoints;
       state.tempAutomation = automation.tempAutomation;
@@ -704,7 +1296,10 @@
 
       saveConfig({
         deviceName,
-        maxHistory,
+        maxHistory: state.maxHistory,
+        machineStart: state.machineStart,
+        runMode: state.runMode,
+        emergencyStop: state.emergencyStop,
         controlMode: state.controlMode,
         manualSetpoints: state.manualSetpoints,
         tempAutomation: state.tempAutomation,
@@ -712,6 +1307,7 @@
         damperSettings: state.damperSettings,
       });
       applyDeviceName();
+      sendMachineCommand({ action: "save" });
 
       closeConfigModal();
       toast("Config saved");

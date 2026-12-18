@@ -364,7 +364,7 @@ async function insertReading(topic, payloadText, parsed) {
 }
 
 async function listReadings({ limit = 50, beforeId = null } = {}) {
-  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 500);
+  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 5000);
   let res;
   if (beforeId) {
     res = await query(

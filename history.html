@@ -39,7 +39,7 @@
         </a>
         <div>
           <h1>Sensor history</h1>
-          <p class="subtitle">Grouped day by day from saved MQTT readings</p>
+          <p class="subtitle">Day-wise archive with filters and export</p>
         </div>
       </div>
 
@@ -53,33 +53,112 @@
 
     <section class="hero-card history-toolbar-card">
       <div class="history-toolbar">
-        <div class="history-toolbar-main">
-          <div>
-            <span class="label">Day filter</span>
-            <div class="day-filter-row">
-              <select id="dayFilter" class="day-select" aria-label="Filter by day">
-                <option value="all">All days</option>
-              </select>
-              <button id="refreshBtn" class="btn" type="button">Refresh</button>
-            </div>
-          </div>
+        <div class="history-toolbar-main history-toolbar-main-wide">
           <div class="history-stats">
             <div>
-              <span class="label">Total readings</span>
+              <span class="label">Readings shown</span>
               <div id="totalCount" class="meta-value">0</div>
             </div>
             <div>
-              <span class="label">Days shown</span>
+              <span class="label">Days</span>
               <div id="dayCount" class="meta-value">0</div>
             </div>
             <div>
-              <span class="label">Device</span>
+              <span class="label">Devices</span>
               <div id="deviceHint" class="meta-value">—</div>
+            </div>
+            <div>
+              <span class="label">Loaded</span>
+              <div id="loadedCount" class="meta-value">0</div>
             </div>
           </div>
         </div>
-        <div class="history-toolbar-actions">
+        <div class="history-toolbar-actions history-export-actions">
+          <button id="exportCsvBtn" class="btn" type="button" title="Download filtered rows as CSV">Export CSV</button>
+          <button id="exportPdfBtn" class="btn" type="button" title="Open printable PDF report">Export PDF</button>
+          <button id="refreshBtn" class="btn" type="button">Refresh</button>
           <button id="clearDbBtn" class="text-btn danger-text" type="button" hidden>Clear database</button>
+        </div>
+      </div>
+
+      <div class="history-filters" id="historyFilters">
+        <div class="history-filter-block">
+          <span class="label">Quick range</span>
+          <div class="history-chip-row" id="rangeChips" role="group" aria-label="Quick date range">
+            <button type="button" class="filter-chip is-active" data-range="all">All</button>
+            <button type="button" class="filter-chip" data-range="today">Today</button>
+            <button type="button" class="filter-chip" data-range="yesterday">Yesterday</button>
+            <button type="button" class="filter-chip" data-range="7d">Last 7 days</button>
+            <button type="button" class="filter-chip" data-range="30d">Last 30 days</button>
+          </div>
+        </div>
+
+        <div class="history-filter-grid">
+          <label class="field history-field">
+            <span>From date</span>
+            <input id="dateFrom" type="date" />
+          </label>
+          <label class="field history-field">
+            <span>To date</span>
+            <input id="dateTo" type="date" />
+          </label>
+          <label class="field history-field">
+            <span>Day list</span>
+            <select id="dayFilter" class="day-select" aria-label="Filter by day">
+              <option value="all">All days</option>
+            </select>
+          </label>
+          <label class="field history-field">
+            <span>Device</span>
+            <select id="deviceFilter" aria-label="Filter by device">
+              <option value="all">All devices</option>
+            </select>
+          </label>
+          <label class="field history-field">
+            <span>Mode</span>
+            <select id="modeFilter" aria-label="Filter by mode">
+              <option value="all">All modes</option>
+            </select>
+          </label>
+          <label class="field history-field">
+            <span>Machine status</span>
+            <select id="machineFilter" aria-label="Filter by machine status">
+              <option value="all">All statuses</option>
+            </select>
+          </label>
+          <label class="field history-field">
+            <span>Compressor</span>
+            <select id="compressorFilter" aria-label="Filter by compressor status">
+              <option value="all">All compressor states</option>
+            </select>
+          </label>
+          <label class="field history-field">
+            <span>Search data</span>
+            <input id="searchFilter" type="search" placeholder="temp, RH, mode…" autocomplete="off" />
+          </label>
+          <label class="field history-field">
+            <span>Sort</span>
+            <select id="sortOrder" aria-label="Sort order">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </label>
+          <label class="field history-field">
+            <span>View</span>
+            <select id="viewMode" aria-label="View mode">
+              <option value="table">Day tables</option>
+              <option value="cards">Compact cards</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="history-filter-footer">
+          <p id="filterSummary" class="history-filter-summary">Showing all loaded readings</p>
+          <div class="history-filter-footer-actions">
+            <button id="expandAllBtn" class="text-btn" type="button">Expand all days</button>
+            <button id="collapseAllBtn" class="text-btn" type="button">Collapse all</button>
+            <button id="resetFiltersBtn" class="text-btn" type="button">Reset filters</button>
+          </div>
         </div>
       </div>
     </section>

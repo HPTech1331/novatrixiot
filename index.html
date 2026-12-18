@@ -62,7 +62,6 @@
         <div class="device-block">
           <span class="label">Device</span>
           <div id="deviceName" class="device-name">Waiting…</div>
-          <div id="deviceTopic" class="device-topic">sensors/h2/demo</div>
         </div>
         <div class="hero-actions">
           <div id="statusPill" class="status-pill unknown">
@@ -72,7 +71,7 @@
           <div class="hero-btn-stack">
             <button id="historyBtn" class="btn hero-action-btn" type="button">History</button>
             <button id="replayBtn" class="btn hero-action-btn" type="button" hidden title="Send valid demo sensor data">Send data</button>
-            <button id="editConfigBtn" class="btn hero-action-btn" type="button">Edit config</button>
+            <button id="editConfigBtn" class="btn hero-action-btn" type="button">Control</button>
           </div>
         </div>
       </div>
@@ -215,7 +214,7 @@
     <div class="modal-panel modal-panel-wide" role="dialog" aria-modal="true" aria-labelledby="configTitle">
       <div class="modal-head">
         <div>
-          <h2 id="configTitle">Edit config</h2>
+          <h2 id="configTitle">Control</h2>
           <p>Display settings and automation options for this browser</p>
         </div>
         <button id="configCloseBtn" class="icon-btn" type="button" title="Close" aria-label="Close">✕</button>
@@ -225,10 +224,48 @@
           Device display name
           <input id="cfgDeviceName" name="deviceName" type="text" maxlength="64" placeholder="Leave blank to use live MQTT device" />
         </label>
-        <label class="field">
-          Live preview rows to keep
-          <input id="cfgMaxHistory" name="maxHistory" type="number" min="5" max="200" step="1" required />
-        </label>
+
+        <div class="machine-control-section" aria-label="Machine controls">
+          <span class="control-mode-label">Machine controls</span>
+          <div class="machine-control-grid">
+            <div class="machine-control-group">
+              <span class="machine-control-caption">Start</span>
+              <div class="start-toggle" role="group" aria-label="Start on or off">
+                <button type="button" id="cfgStartOnBtn" class="start-btn" data-start="on" aria-pressed="false">
+                  ON
+                </button>
+                <button type="button" id="cfgStartOffBtn" class="start-btn is-active" data-start="off" aria-pressed="true">
+                  OFF
+                </button>
+              </div>
+            </div>
+
+            <div class="machine-control-group">
+              <span class="machine-control-caption">Automation</span>
+              <div class="run-mode-toggle" role="group" aria-label="Automation mode">
+                <button type="button" id="cfgRunModeManualBtn" class="run-mode-btn is-active" data-run-mode="manual" aria-pressed="true">
+                  Manual
+                </button>
+                <button type="button" id="cfgRunModeTempBtn" class="run-mode-btn" data-run-mode="temp" aria-pressed="false">
+                  Temp
+                </button>
+                <button type="button" id="cfgRunModeRhBtn" class="run-mode-btn" data-run-mode="rh" aria-pressed="false">
+                  RH
+                </button>
+              </div>
+            </div>
+
+            <div class="machine-control-group machine-control-estop">
+              <span class="machine-control-caption">Safety</span>
+              <button type="button" id="cfgEmergencyStopBtn" class="estop-btn" aria-label="Emergency stop">
+                Emergency stop
+              </button>
+            </div>
+          </div>
+          <p class="config-hint" id="cfgMachineStatusHint">Start OFF · Mode Manual</p>
+          <input type="hidden" id="cfgMachineStart" name="machineStart" value="off" />
+          <input type="hidden" id="cfgRunMode" name="runMode" value="manual" />
+        </div>
 
         <div class="control-mode-section">
           <span class="control-mode-label">Control mode</span>
@@ -238,6 +275,9 @@
             </button>
             <button type="button" id="cfgModeAutomationBtn" class="mode-tab" role="tab" aria-selected="false" data-mode="automation">
               Automation
+            </button>
+            <button type="button" id="cfgModeDamperBtn" class="mode-tab" role="tab" aria-selected="false" data-mode="damper">
+              Damper settings
             </button>
           </div>
           <input type="hidden" id="cfgControlMode" name="controlMode" value="manual" />
@@ -269,68 +309,255 @@
         </div>
 
         <div id="automationConfigPanel" class="config-mode-panel" role="tabpanel" hidden>
-          <fieldset class="config-block">
+          <div id="automationTypeChooser" class="automation-type-chooser">
+            <p class="config-hint">Choose which automation settings to open.</p>
+            <div class="automation-type-grid" role="group" aria-label="Automation settings">
+              <button type="button" id="cfgAutoTempOptionBtn" class="automation-type-card" data-auto-type="temp">
+                <span class="automation-type-kicker">Automation</span>
+                <span class="automation-type-title">Temp</span>
+                <span class="automation-type-desc">Open temperature band targets, hysteresis, and hold time.</span>
+              </button>
+              <button type="button" id="cfgAutoRhOptionBtn" class="automation-type-card" data-auto-type="rh">
+                <span class="automation-type-kicker">Automation</span>
+                <span class="automation-type-title">RH</span>
+                <span class="automation-type-desc">Open outlet RH bands and temperature setpoints.</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="automationTempPanel" class="automation-sub-panel" hidden>
+            <div class="automation-sub-head">
+              <button type="button" id="cfgAutoTempBackBtn" class="text-btn automation-back-btn">← Back</button>
+              <span class="automation-sub-title">Temp settings</span>
+            </div>
+            <fieldset class="config-block">
             <legend>Temp automation</legend>
-            <label class="field check-field">
-              <input id="cfgTempAutoEnabled" name="tempAutoEnabled" type="checkbox" />
-              Enable temperature automation
-            </label>
-            <div class="config-grid">
-              <label class="field">
-                Inlet target (°C)
-                <input id="cfgTempInletTarget" name="tempInletTarget" type="number" step="0.1" placeholder="e.g. 45" />
-              </label>
-              <label class="field">
-                Outlet target (°C)
-                <input id="cfgTempOutletTarget" name="tempOutletTarget" type="number" step="0.1" placeholder="e.g. 60" />
-              </label>
-              <label class="field">
-                Hysteresis (°C)
-                <input id="cfgTempHysteresis" name="tempHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 1.5" />
-              </label>
+            <p class="config-hint">Machine HMI layout: temp-diff bands → inlet/outlet targets, hysteresis, and hold time (8 rows).</p>
+            <div class="damper-table-wrap temp-table-wrap">
+              <table class="damper-table temp-table" id="cfgTempTable" aria-label="Temp automation bands">
+                <thead>
+                  <tr>
+                    <th scope="col">TEMP DIFF &lt;=</th>
+                    <th scope="col">=&gt; TEMP DIFF</th>
+                    <th scope="col">INLET TARGET</th>
+                    <th scope="col">OUTLET TARGET</th>
+                    <th scope="col">HYSTERESIS</th>
+                    <th scope="col">HOLD TIME</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-band="0">
+                    <td><input id="cfgTempDiffMin0" name="tempDiffMin0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 1 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax0" name="tempDiffMax0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 1 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet0" name="tempInlet0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 1 inlet target" /></td>
+                    <td><input id="cfgTempOutlet0" name="tempOutlet0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 1 outlet target" /></td>
+                    <td><input id="cfgTempHyst0" name="tempHyst0" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 1 hysteresis" /></td>
+                    <td><input id="cfgTempHold0" name="tempHold0" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 1 hold time" /></td>
+                  </tr>
+                  <tr data-band="1">
+                    <td><input id="cfgTempDiffMin1" name="tempDiffMin1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 2 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax1" name="tempDiffMax1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 2 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet1" name="tempInlet1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 2 inlet target" /></td>
+                    <td><input id="cfgTempOutlet1" name="tempOutlet1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 2 outlet target" /></td>
+                    <td><input id="cfgTempHyst1" name="tempHyst1" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 2 hysteresis" /></td>
+                    <td><input id="cfgTempHold1" name="tempHold1" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 2 hold time" /></td>
+                  </tr>
+                  <tr data-band="2">
+                    <td><input id="cfgTempDiffMin2" name="tempDiffMin2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 3 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax2" name="tempDiffMax2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 3 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet2" name="tempInlet2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 3 inlet target" /></td>
+                    <td><input id="cfgTempOutlet2" name="tempOutlet2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 3 outlet target" /></td>
+                    <td><input id="cfgTempHyst2" name="tempHyst2" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 3 hysteresis" /></td>
+                    <td><input id="cfgTempHold2" name="tempHold2" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 3 hold time" /></td>
+                  </tr>
+                  <tr data-band="3">
+                    <td><input id="cfgTempDiffMin3" name="tempDiffMin3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 4 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax3" name="tempDiffMax3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 4 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet3" name="tempInlet3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 4 inlet target" /></td>
+                    <td><input id="cfgTempOutlet3" name="tempOutlet3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 4 outlet target" /></td>
+                    <td><input id="cfgTempHyst3" name="tempHyst3" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 4 hysteresis" /></td>
+                    <td><input id="cfgTempHold3" name="tempHold3" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 4 hold time" /></td>
+                  </tr>
+                  <tr data-band="4">
+                    <td><input id="cfgTempDiffMin4" name="tempDiffMin4" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 5 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax4" name="tempDiffMax4" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 5 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet4" name="tempInlet4" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 5 inlet target" /></td>
+                    <td><input id="cfgTempOutlet4" name="tempOutlet4" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 5 outlet target" /></td>
+                    <td><input id="cfgTempHyst4" name="tempHyst4" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 5 hysteresis" /></td>
+                    <td><input id="cfgTempHold4" name="tempHold4" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 5 hold time" /></td>
+                  </tr>
+                  <tr data-band="5">
+                    <td><input id="cfgTempDiffMin5" name="tempDiffMin5" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 6 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax5" name="tempDiffMax5" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 6 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet5" name="tempInlet5" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 6 inlet target" /></td>
+                    <td><input id="cfgTempOutlet5" name="tempOutlet5" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 6 outlet target" /></td>
+                    <td><input id="cfgTempHyst5" name="tempHyst5" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 6 hysteresis" /></td>
+                    <td><input id="cfgTempHold5" name="tempHold5" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 6 hold time" /></td>
+                  </tr>
+                  <tr data-band="6">
+                    <td><input id="cfgTempDiffMin6" name="tempDiffMin6" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 7 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax6" name="tempDiffMax6" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 7 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet6" name="tempInlet6" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 7 inlet target" /></td>
+                    <td><input id="cfgTempOutlet6" name="tempOutlet6" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 7 outlet target" /></td>
+                    <td><input id="cfgTempHyst6" name="tempHyst6" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 7 hysteresis" /></td>
+                    <td><input id="cfgTempHold6" name="tempHold6" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 7 hold time" /></td>
+                  </tr>
+                  <tr data-band="7">
+                    <td><input id="cfgTempDiffMin7" name="tempDiffMin7" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 8 temp diff lower" /></td>
+                    <td><input id="cfgTempDiffMax7" name="tempDiffMax7" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 8 temp diff upper" /></td>
+                    <td><input id="cfgTempInlet7" name="tempInlet7" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 8 inlet target" /></td>
+                    <td><input id="cfgTempOutlet7" name="tempOutlet7" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 8 outlet target" /></td>
+                    <td><input id="cfgTempHyst7" name="tempHyst7" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 8 hysteresis" /></td>
+                    <td><input id="cfgTempHold7" name="tempHold7" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="Temp band 8 hold time" /></td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </fieldset>
+          </div>
 
-          <fieldset class="config-block">
+          <div id="automationRhPanel" class="automation-sub-panel" hidden>
+            <div class="automation-sub-head">
+              <button type="button" id="cfgAutoRhBackBtn" class="text-btn automation-back-btn">← Back</button>
+              <span class="automation-sub-title">RH settings</span>
+            </div>
+            <fieldset class="config-block">
             <legend>RH automation</legend>
-            <label class="field check-field">
-              <input id="cfgRhAutoEnabled" name="rhAutoEnabled" type="checkbox" />
-              Enable RH automation
-            </label>
-            <div class="config-grid">
-              <label class="field">
-                Target RH (%)
-                <input id="cfgRhTarget" name="rhTarget" type="number" min="0" max="100" step="0.1" placeholder="e.g. 20" />
-              </label>
-              <label class="field">
-                Hysteresis (%)
-                <input id="cfgRhHysteresis" name="rhHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 2" />
-              </label>
+            <p class="config-hint">Machine HMI layout: temp-diff + outlet RH bands → temp setpoints and hold time (8 rows).</p>
+            <div class="damper-table-wrap rh-table-wrap">
+              <table class="damper-table rh-table" id="cfgRhTable" aria-label="RH automation bands">
+                <thead>
+                  <tr>
+                    <th scope="col">TEMP DIFF &lt;=</th>
+                    <th scope="col">=&gt; TEMP DIFF</th>
+                    <th scope="col">OUTLET RH &lt;=</th>
+                    <th scope="col">=&gt; OUTLET RH</th>
+                    <th scope="col">TEMP SETPOINT</th>
+                    <th scope="col">TEMP SETPOINT</th>
+                    <th scope="col">TEMP HOLD TIME</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-band="0">
+                    <td><input id="cfgRhTempMin0" name="rhTempMin0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 1 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax0" name="rhTempMax0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 1 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin0" name="rhOutletMin0" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 1 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax0" name="rhOutletMax0" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 1 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp10" name="rhTempSp10" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 1 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp20" name="rhTempSp20" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 1 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold0" name="rhHold0" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 1 temp hold time" /></td>
+                  </tr>
+                  <tr data-band="1">
+                    <td><input id="cfgRhTempMin1" name="rhTempMin1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 2 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax1" name="rhTempMax1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 2 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin1" name="rhOutletMin1" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 2 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax1" name="rhOutletMax1" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 2 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp11" name="rhTempSp11" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 2 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp21" name="rhTempSp21" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 2 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold1" name="rhHold1" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 2 temp hold time" /></td>
+                  </tr>
+                  <tr data-band="2">
+                    <td><input id="cfgRhTempMin2" name="rhTempMin2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 3 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax2" name="rhTempMax2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 3 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin2" name="rhOutletMin2" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 3 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax2" name="rhOutletMax2" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 3 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp12" name="rhTempSp12" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 3 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp22" name="rhTempSp22" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 3 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold2" name="rhHold2" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 3 temp hold time" /></td>
+                  </tr>
+                  <tr data-band="3">
+                    <td><input id="cfgRhTempMin3" name="rhTempMin3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 4 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax3" name="rhTempMax3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 4 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin3" name="rhOutletMin3" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 4 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax3" name="rhOutletMax3" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 4 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp13" name="rhTempSp13" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 4 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp23" name="rhTempSp23" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 4 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold3" name="rhHold3" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 4 temp hold time" /></td>
+                  </tr>
+                  <tr data-band="4">
+                    <td><input id="cfgRhTempMin4" name="rhTempMin4" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 5 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax4" name="rhTempMax4" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 5 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin4" name="rhOutletMin4" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 5 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax4" name="rhOutletMax4" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 5 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp14" name="rhTempSp14" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 5 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp24" name="rhTempSp24" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 5 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold4" name="rhHold4" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 5 temp hold time" /></td>
+                  </tr>
+                  <tr data-band="5">
+                    <td><input id="cfgRhTempMin5" name="rhTempMin5" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 6 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax5" name="rhTempMax5" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 6 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin5" name="rhOutletMin5" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 6 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax5" name="rhOutletMax5" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 6 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp15" name="rhTempSp15" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 6 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp25" name="rhTempSp25" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 6 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold5" name="rhHold5" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 6 temp hold time" /></td>
+                  </tr>
+                  <tr data-band="6">
+                    <td><input id="cfgRhTempMin6" name="rhTempMin6" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 7 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax6" name="rhTempMax6" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 7 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin6" name="rhOutletMin6" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 7 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax6" name="rhOutletMax6" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 7 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp16" name="rhTempSp16" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 7 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp26" name="rhTempSp26" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 7 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold6" name="rhHold6" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 7 temp hold time" /></td>
+                  </tr>
+                  <tr data-band="7">
+                    <td><input id="cfgRhTempMin7" name="rhTempMin7" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 8 temp diff lower" /></td>
+                    <td><input id="cfgRhTempMax7" name="rhTempMax7" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 8 temp diff upper" /></td>
+                    <td><input id="cfgRhOutletMin7" name="rhOutletMin7" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 8 outlet RH lower" /></td>
+                    <td><input id="cfgRhOutletMax7" name="rhOutletMax7" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 8 outlet RH upper" /></td>
+                    <td><input id="cfgRhTempSp17" name="rhTempSp17" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 8 temp setpoint 1" /></td>
+                    <td><input id="cfgRhTempSp27" name="rhTempSp27" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 8 temp setpoint 2" /></td>
+                    <td><input id="cfgRhHold7" name="rhHold7" type="number" min="0" step="any" inputmode="decimal" placeholder="0" aria-label="RH band 8 temp hold time" /></td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </fieldset>
+          </div>
+        </div>
 
+        <div id="damperConfigPanel" class="config-mode-panel" role="tabpanel" hidden>
           <fieldset class="config-block">
             <legend>Damper settings</legend>
-            <div class="config-grid">
-              <label class="field">
-                Damper mode
-                <select id="cfgDamperMode" name="damperMode">
-                  <option value="auto">Auto</option>
-                  <option value="manual">Manual</option>
-                </select>
-              </label>
-              <label class="field">
-                Manual position (%)
-                <input id="cfgDamperPosition" name="damperPosition" type="number" min="0" max="100" step="1" placeholder="0–100" />
-              </label>
-              <label class="field">
-                Min open (%)
-                <input id="cfgDamperMin" name="damperMin" type="number" min="0" max="100" step="1" placeholder="e.g. 10" />
-              </label>
-              <label class="field">
-                Max open (%)
-                <input id="cfgDamperMax" name="damperMax" type="number" min="0" max="100" step="1" placeholder="e.g. 90" />
-              </label>
+            <p class="config-hint">Shared for Manual and Automation. Temperature difference bands → Dam 1 / Dam 2 positions (machine HMI layout).</p>
+            <div class="damper-table-wrap">
+              <table class="damper-table" id="cfgDamperTable" aria-label="Damper position by temperature difference">
+                <thead>
+                  <tr>
+                    <th scope="col">TEMP DIFF &lt;=</th>
+                    <th scope="col">=&gt; TEMP DIFF</th>
+                    <th scope="col">DAM 1 POSITION</th>
+                    <th scope="col">DAM 2 POSITION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-band="0">
+                    <td><input id="cfgDamperTempMin0" name="damperTempMin0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 1 temp diff lower" /></td>
+                    <td><input id="cfgDamperTempMax0" name="damperTempMax0" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 1 temp diff upper" /></td>
+                    <td><input id="cfgDamperDam10" name="damperDam10" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 1 dam 1 position" /></td>
+                    <td><input id="cfgDamperDam20" name="damperDam20" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 1 dam 2 position" /></td>
+                  </tr>
+                  <tr data-band="1">
+                    <td><input id="cfgDamperTempMin1" name="damperTempMin1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 2 temp diff lower" /></td>
+                    <td><input id="cfgDamperTempMax1" name="damperTempMax1" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 2 temp diff upper" /></td>
+                    <td><input id="cfgDamperDam11" name="damperDam11" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 2 dam 1 position" /></td>
+                    <td><input id="cfgDamperDam21" name="damperDam21" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 2 dam 2 position" /></td>
+                  </tr>
+                  <tr data-band="2">
+                    <td><input id="cfgDamperTempMin2" name="damperTempMin2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 3 temp diff lower" /></td>
+                    <td><input id="cfgDamperTempMax2" name="damperTempMax2" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 3 temp diff upper" /></td>
+                    <td><input id="cfgDamperDam12" name="damperDam12" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 3 dam 1 position" /></td>
+                    <td><input id="cfgDamperDam22" name="damperDam22" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 3 dam 2 position" /></td>
+                  </tr>
+                  <tr data-band="3">
+                    <td><input id="cfgDamperTempMin3" name="damperTempMin3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 4 temp diff lower" /></td>
+                    <td><input id="cfgDamperTempMax3" name="damperTempMax3" type="number" step="any" inputmode="decimal" placeholder="0" aria-label="Band 4 temp diff upper" /></td>
+                    <td><input id="cfgDamperDam13" name="damperDam13" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 4 dam 1 position" /></td>
+                    <td><input id="cfgDamperDam23" name="damperDam23" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="0" aria-label="Band 4 dam 2 position" /></td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </fieldset>
         </div>

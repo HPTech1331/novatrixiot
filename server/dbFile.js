@@ -176,7 +176,7 @@ async function insertReading(topic, payloadText, parsed) {
 }
 
 async function listReadings({ limit = 50, beforeId = null } = {}) {
-  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 500);
+  const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 5000);
   let rows = [...store.readings].sort((a, b) => b.id - a.id);
   if (beforeId) rows = rows.filter((r) => r.id < Number(beforeId));
   return rows.slice(0, safeLimit).map(mapReading);

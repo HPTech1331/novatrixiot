@@ -94,6 +94,7 @@ function startMqttIngest({
   password,
   topic,
   ackTopic,
+  cmdTopic,
   qos = 1,
   onReading,
   onStatus,
@@ -103,6 +104,7 @@ function startMqttIngest({
   const pass = trimEnv(password) || undefined;
   const subTopic = trimEnv(topic) || "sensors/h2/demo";
   const publishAckTopic = trimEnv(ackTopic) || "mqttstest/data/";
+  const publishCmdTopic = trimEnv(cmdTopic) || "sensors/h2/cmd";
   const qosNum = Number(qos);
   const subQos = Number.isFinite(qosNum) ? qosNum : 1;
 
@@ -141,6 +143,9 @@ function startMqttIngest({
     return {
       stop() {},
       getStatus: () => status,
+      publishCommand() {
+        return Promise.reject(new Error("MQTT is not configured"));
+      },
     };
   }
 
@@ -175,6 +180,7 @@ function startMqttIngest({
   );
   console.log(`[mqtt] subscribe → ${subTopic} (qos ${subQos})`);
   console.log(`[mqtt] ack topic → ${publishAckTopic || "(disabled)"}`);
+  console.log(`[mqtt] cmd topic → ${publishCmdTopic || "(disabled)"}`);
 
   try {
     const options = {
