@@ -60,6 +60,15 @@ Tables:
 - `users` — login accounts (bcrypt hashes)  
 - `readings` — MQTT / replay history  
 
+Prisma models for the same tables live in [`prisma/schema.prisma`](./prisma/schema.prisma) (optional Studio/migrate tooling). The live server still uses the built-in `pg` driver.
+
+```bash
+npm run prisma:generate
+npm run prisma:studio
+```
+
+If `DATABASE_URL` is a pooler URL, set `DIRECT_URL` to the direct `db.*.supabase.co` URI for migrate/introspect.
+
 ## 4) Local `.env`
 
 ```env

@@ -65,12 +65,6 @@
 
   const DEVICE_ALIASES = ["device", "deviceId", "device_id", "id", "Device", "DeviceId"];
 
-  const KNOWN_ALIAS_SET = new Set(
-    FIELDS.flatMap((f) => f.aliases.map((a) => a.toLowerCase())).concat(
-      DEVICE_ALIASES.map((a) => a.toLowerCase())
-    )
-  );
-
   const CONFIG_KEY = "h2-sensor-config";
 
   const els = {
@@ -83,8 +77,6 @@
     heroMode: $("heroMode"),
     lastUpdate: $("lastUpdate"),
     msgCount: $("msgCount"),
-    extraSection: $("extraSection"),
-    extraGrid: $("extraGrid"),
     historyBtn: $("historyBtn"),
     replayBtn: $("replayBtn"),
     editConfigBtn: $("editConfigBtn"),
@@ -93,7 +85,15 @@
     configCloseBtn: $("configCloseBtn"),
     cfgDeviceName: $("cfgDeviceName"),
     cfgMaxHistory: $("cfgMaxHistory"),
-    cfgShowExtras: $("cfgShowExtras"),
+    cfgControlMode: $("cfgControlMode"),
+    cfgModeManualBtn: $("cfgModeManualBtn"),
+    cfgModeAutomationBtn: $("cfgModeAutomationBtn"),
+    manualConfigPanel: $("manualConfigPanel"),
+    automationConfigPanel: $("automationConfigPanel"),
+    cfgManualInletTemp: $("cfgManualInletTemp"),
+    cfgManualInletRh: $("cfgManualInletRh"),
+    cfgManualOutletTemp: $("cfgManualOutletTemp"),
+    cfgManualOutletRh: $("cfgManualOutletRh"),
     cfgTempAutoEnabled: $("cfgTempAutoEnabled"),
     cfgTempInletTarget: $("cfgTempInletTarget"),
     cfgTempOutletTarget: $("cfgTempOutletTarget"),
@@ -138,6 +138,25 @@
     return Number.isFinite(n) ? n : null;
   }
 
+  function clampPercent(value) {
+    if (value === null) return null;
+    return Math.min(100, Math.max(0, value));
+  }
+
+  function normalizeControlMode(value) {
+    return value === "automation" ? "automation" : "manual";
+  }
+
+  function normalizeManualSetpoints(cfg = {}) {
+    const source = cfg.manualSetpoints && typeof cfg.manualSetpoints === "object" ? cfg.manualSetpoints : cfg;
+    return {
+      inletTemp: toOptionalNumber(cfg.manualInletTemp ?? source.inletTemp),
+      inletRh: clampPercent(toOptionalNumber(cfg.manualInletRh ?? source.inletRh)),
+      outletTemp: toOptionalNumber(cfg.manualOutletTemp ?? source.outletTemp),
+      outletRh: clampPercent(toOptionalNumber(cfg.manualOutletRh ?? source.outletRh)),
+    };
+  }
+
   function normalizeAutomation(cfg = {}) {
     const damperMode = cfg.damperMode === "manual" ? "manual" : "auto";
     let damperMin = toOptionalNumber(cfg.damperMin);
@@ -154,6 +173,8 @@
     if (damperPosition !== null) damperPosition = Math.min(100, Math.max(0, damperPosition));
 
     return {
+      controlMode: normalizeControlMode(cfg.controlMode),
+      manualSetpoints: normalizeManualSetpoints(cfg),
       tempAutomation: {
         enabled: Boolean(cfg.tempAutoEnabled ?? cfg.tempAutomation?.enabled),
         inletTarget: toOptionalNumber(cfg.tempInletTarget ?? cfg.tempAutomation?.inletTarget),
@@ -181,7 +202,8 @@
     history: [],
     maxHistory: Math.min(Math.max(Number(savedConfig.maxHistory) || 40, 5), 200),
     deviceNameOverride: typeof savedConfig.deviceName === "string" ? savedConfig.deviceName.trim() : "",
-    showExtras: savedConfig.showExtras !== false,
+    controlMode: savedAutomation.controlMode,
+    manualSetpoints: savedAutomation.manualSetpoints,
     tempAutomation: savedAutomation.tempAutomation,
     rhAutomation: savedAutomation.rhAutomation,
     damperSettings: savedAutomation.damperSettings,
@@ -204,14 +226,6 @@
     toastTimer = setTimeout(() => {
       els.toast.hidden = true;
     }, 2800);
-  }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
   }
 
   function formatValue(value) {
@@ -336,24 +350,6 @@
     const machineStatus = formatValue(values.machineStatus);
     els.statusText.textContent = machineStatus === "—" ? "No data" : machineStatus;
     els.statusPill.className = `status-pill ${statusClass(machineStatus)}`;
-
-    const extras = Object.entries(data).filter(([key]) => !KNOWN_ALIAS_SET.has(key.toLowerCase()));
-
-    if (state.showExtras && extras.length) {
-      els.extraSection.hidden = false;
-      els.extraGrid.innerHTML = extras
-        .map(
-          ([key, value]) => `
-          <div class="extra-item">
-            <div class="k">${escapeHtml(key)}</div>
-            <div class="v">${escapeHtml(formatValue(value))}</div>
-          </div>`
-        )
-        .join("");
-    } else {
-      els.extraSection.hidden = true;
-      els.extraGrid.innerHTML = "";
-    }
   }
 
   function pushHistory(data, ts) {
@@ -385,11 +381,35 @@
     el.value = value === null || value === undefined ? "" : String(value);
   }
 
+  function setControlModeUI(mode) {
+    const next = normalizeControlMode(mode);
+    if (els.cfgControlMode) els.cfgControlMode.value = next;
+
+    const isManual = next === "manual";
+    if (els.manualConfigPanel) els.manualConfigPanel.hidden = !isManual;
+    if (els.automationConfigPanel) els.automationConfigPanel.hidden = isManual;
+
+    if (els.cfgModeManualBtn) {
+      els.cfgModeManualBtn.classList.toggle("is-active", isManual);
+      els.cfgModeManualBtn.setAttribute("aria-selected", isManual ? "true" : "false");
+    }
+    if (els.cfgModeAutomationBtn) {
+      els.cfgModeAutomationBtn.classList.toggle("is-active", !isManual);
+      els.cfgModeAutomationBtn.setAttribute("aria-selected", isManual ? "false" : "true");
+    }
+  }
+
   function fillConfigForm() {
     if (!els.configForm) return;
     els.cfgDeviceName.value = state.deviceNameOverride || "";
     els.cfgMaxHistory.value = String(state.maxHistory);
-    els.cfgShowExtras.checked = state.showExtras;
+
+    setControlModeUI(state.controlMode);
+
+    setInputValue(els.cfgManualInletTemp, state.manualSetpoints.inletTemp);
+    setInputValue(els.cfgManualInletRh, state.manualSetpoints.inletRh);
+    setInputValue(els.cfgManualOutletTemp, state.manualSetpoints.outletTemp);
+    setInputValue(els.cfgManualOutletRh, state.manualSetpoints.outletRh);
 
     els.cfgTempAutoEnabled.checked = Boolean(state.tempAutomation.enabled);
     setInputValue(els.cfgTempInletTarget, state.tempAutomation.inletTarget);
@@ -633,6 +653,13 @@
     });
   }
 
+  if (els.cfgModeManualBtn) {
+    els.cfgModeManualBtn.addEventListener("click", () => setControlModeUI("manual"));
+  }
+  if (els.cfgModeAutomationBtn) {
+    els.cfgModeAutomationBtn.addEventListener("click", () => setControlModeUI("automation"));
+  }
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && els.configModal && !els.configModal.hidden) {
       closeConfigModal();
@@ -644,8 +671,12 @@
       event.preventDefault();
       const maxHistory = Math.min(Math.max(Number(els.cfgMaxHistory.value) || 40, 5), 200);
       const deviceName = String(els.cfgDeviceName.value || "").trim();
-      const showExtras = Boolean(els.cfgShowExtras.checked);
       const automation = normalizeAutomation({
+        controlMode: els.cfgControlMode?.value || "manual",
+        manualInletTemp: els.cfgManualInletTemp?.value,
+        manualInletRh: els.cfgManualInletRh?.value,
+        manualOutletTemp: els.cfgManualOutletTemp?.value,
+        manualOutletRh: els.cfgManualOutletRh?.value,
         tempAutoEnabled: els.cfgTempAutoEnabled.checked,
         tempInletTarget: els.cfgTempInletTarget.value,
         tempOutletTarget: els.cfgTempOutletTarget.value,
@@ -661,7 +692,8 @@
 
       state.maxHistory = maxHistory;
       state.deviceNameOverride = deviceName;
-      state.showExtras = showExtras;
+      state.controlMode = automation.controlMode;
+      state.manualSetpoints = automation.manualSetpoints;
       state.tempAutomation = automation.tempAutomation;
       state.rhAutomation = automation.rhAutomation;
       state.damperSettings = automation.damperSettings;
@@ -673,17 +705,13 @@
       saveConfig({
         deviceName,
         maxHistory,
-        showExtras,
+        controlMode: state.controlMode,
+        manualSetpoints: state.manualSetpoints,
         tempAutomation: state.tempAutomation,
         rhAutomation: state.rhAutomation,
         damperSettings: state.damperSettings,
       });
       applyDeviceName();
-
-      if (!state.showExtras) {
-        els.extraSection.hidden = true;
-        els.extraGrid.innerHTML = "";
-      }
 
       closeConfigModal();
       toast("Config saved");

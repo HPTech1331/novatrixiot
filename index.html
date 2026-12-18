@@ -204,14 +204,6 @@
       </article>
     </section>
 
-    <section class="extra-card" id="extraSection" hidden>
-      <div class="section-head">
-        <h2>Other fields</h2>
-        <p>Extra keys from the latest payload</p>
-      </div>
-      <div id="extraGrid" class="extra-grid"></div>
-    </section>
-
     <footer class="footer">
       <span>H2Technology · Live view</span>
       <span id="clock"></span>
@@ -237,75 +229,111 @@
           Live preview rows to keep
           <input id="cfgMaxHistory" name="maxHistory" type="number" min="5" max="200" step="1" required />
         </label>
-        <label class="field check-field">
-          <input id="cfgShowExtras" name="showExtras" type="checkbox" />
-          Show extra payload fields
-        </label>
 
-        <fieldset class="config-block">
-          <legend>Temp automation</legend>
-          <label class="field check-field">
-            <input id="cfgTempAutoEnabled" name="tempAutoEnabled" type="checkbox" />
-            Enable temperature automation
-          </label>
-          <div class="config-grid">
-            <label class="field">
-              Inlet target (°C)
-              <input id="cfgTempInletTarget" name="tempInletTarget" type="number" step="0.1" placeholder="e.g. 45" />
-            </label>
-            <label class="field">
-              Outlet target (°C)
-              <input id="cfgTempOutletTarget" name="tempOutletTarget" type="number" step="0.1" placeholder="e.g. 60" />
-            </label>
-            <label class="field">
-              Hysteresis (°C)
-              <input id="cfgTempHysteresis" name="tempHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 1.5" />
-            </label>
+        <div class="control-mode-section">
+          <span class="control-mode-label">Control mode</span>
+          <div class="control-mode-toggle" role="tablist" aria-label="Control mode">
+            <button type="button" id="cfgModeManualBtn" class="mode-tab is-active" role="tab" aria-selected="true" data-mode="manual">
+              Manual
+            </button>
+            <button type="button" id="cfgModeAutomationBtn" class="mode-tab" role="tab" aria-selected="false" data-mode="automation">
+              Automation
+            </button>
           </div>
-        </fieldset>
+          <input type="hidden" id="cfgControlMode" name="controlMode" value="manual" />
+        </div>
 
-        <fieldset class="config-block">
-          <legend>RH automation</legend>
-          <label class="field check-field">
-            <input id="cfgRhAutoEnabled" name="rhAutoEnabled" type="checkbox" />
-            Enable RH automation
-          </label>
-          <div class="config-grid">
-            <label class="field">
-              Target RH (%)
-              <input id="cfgRhTarget" name="rhTarget" type="number" min="0" max="100" step="0.1" placeholder="e.g. 20" />
-            </label>
-            <label class="field">
-              Hysteresis (%)
-              <input id="cfgRhHysteresis" name="rhHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 2" />
-            </label>
-          </div>
-        </fieldset>
+        <div id="manualConfigPanel" class="config-mode-panel" role="tabpanel">
+          <fieldset class="config-block">
+            <legend>Set points</legend>
+            <p class="config-hint">Enter fixed targets used in manual mode.</p>
+            <div class="config-grid">
+              <label class="field">
+                Inlet temp (°C)
+                <input id="cfgManualInletTemp" name="manualInletTemp" type="number" step="0.1" placeholder="e.g. 45" />
+              </label>
+              <label class="field">
+                Inlet RH (%)
+                <input id="cfgManualInletRh" name="manualInletRh" type="number" min="0" max="100" step="0.1" placeholder="e.g. 35" />
+              </label>
+              <label class="field">
+                Outlet temp (°C)
+                <input id="cfgManualOutletTemp" name="manualOutletTemp" type="number" step="0.1" placeholder="e.g. 60" />
+              </label>
+              <label class="field">
+                Outlet RH (%)
+                <input id="cfgManualOutletRh" name="manualOutletRh" type="number" min="0" max="100" step="0.1" placeholder="e.g. 20" />
+              </label>
+            </div>
+          </fieldset>
+        </div>
 
-        <fieldset class="config-block">
-          <legend>Damper settings</legend>
-          <div class="config-grid">
-            <label class="field">
-              Damper mode
-              <select id="cfgDamperMode" name="damperMode">
-                <option value="auto">Auto</option>
-                <option value="manual">Manual</option>
-              </select>
+        <div id="automationConfigPanel" class="config-mode-panel" role="tabpanel" hidden>
+          <fieldset class="config-block">
+            <legend>Temp automation</legend>
+            <label class="field check-field">
+              <input id="cfgTempAutoEnabled" name="tempAutoEnabled" type="checkbox" />
+              Enable temperature automation
             </label>
-            <label class="field">
-              Manual position (%)
-              <input id="cfgDamperPosition" name="damperPosition" type="number" min="0" max="100" step="1" placeholder="0–100" />
+            <div class="config-grid">
+              <label class="field">
+                Inlet target (°C)
+                <input id="cfgTempInletTarget" name="tempInletTarget" type="number" step="0.1" placeholder="e.g. 45" />
+              </label>
+              <label class="field">
+                Outlet target (°C)
+                <input id="cfgTempOutletTarget" name="tempOutletTarget" type="number" step="0.1" placeholder="e.g. 60" />
+              </label>
+              <label class="field">
+                Hysteresis (°C)
+                <input id="cfgTempHysteresis" name="tempHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 1.5" />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="config-block">
+            <legend>RH automation</legend>
+            <label class="field check-field">
+              <input id="cfgRhAutoEnabled" name="rhAutoEnabled" type="checkbox" />
+              Enable RH automation
             </label>
-            <label class="field">
-              Min open (%)
-              <input id="cfgDamperMin" name="damperMin" type="number" min="0" max="100" step="1" placeholder="e.g. 10" />
-            </label>
-            <label class="field">
-              Max open (%)
-              <input id="cfgDamperMax" name="damperMax" type="number" min="0" max="100" step="1" placeholder="e.g. 90" />
-            </label>
-          </div>
-        </fieldset>
+            <div class="config-grid">
+              <label class="field">
+                Target RH (%)
+                <input id="cfgRhTarget" name="rhTarget" type="number" min="0" max="100" step="0.1" placeholder="e.g. 20" />
+              </label>
+              <label class="field">
+                Hysteresis (%)
+                <input id="cfgRhHysteresis" name="rhHysteresis" type="number" min="0" step="0.1" placeholder="e.g. 2" />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="config-block">
+            <legend>Damper settings</legend>
+            <div class="config-grid">
+              <label class="field">
+                Damper mode
+                <select id="cfgDamperMode" name="damperMode">
+                  <option value="auto">Auto</option>
+                  <option value="manual">Manual</option>
+                </select>
+              </label>
+              <label class="field">
+                Manual position (%)
+                <input id="cfgDamperPosition" name="damperPosition" type="number" min="0" max="100" step="1" placeholder="0–100" />
+              </label>
+              <label class="field">
+                Min open (%)
+                <input id="cfgDamperMin" name="damperMin" type="number" min="0" max="100" step="1" placeholder="e.g. 10" />
+              </label>
+              <label class="field">
+                Max open (%)
+                <input id="cfgDamperMax" name="damperMax" type="number" min="0" max="100" step="1" placeholder="e.g. 90" />
+              </label>
+            </div>
+          </fieldset>
+        </div>
 
         <div class="modal-actions">
           <button type="button" class="btn" data-close-config>Cancel</button>

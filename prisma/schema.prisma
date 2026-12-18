@@ -5,5 +5,42 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
+  // Optional: direct (non-pooler) URL for migrate/introspect when DATABASE_URL is a pooler.
   directUrl = env("DIRECT_URL")
+}
+
+/// Login accounts (bcrypt password hashes). Matches supabase/schema.sql → users
+model User {
+  id           BigInt   @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  role         String   @default("user")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("users")
+}
+
+/// MQTT / replay sensor rows. Matches supabase/schema.sql → readings
+model Reading {
+  id               BigInt   @id @default(autoincrement())
+  topic            String?
+  device           String?
+  payloadJson      String   @map("payload_json")
+  inletTemp        Float?   @map("inlet_temp")
+  outletTemp       Float?   @map("outlet_temp")
+  outletRh         Float?   @map("outlet_rh")
+  curingTime       Float?   @map("curing_time")
+  compressorRpm    Float?   @map("compressor_rpm")
+  compressorStatus String?  @map("compressor_status")
+  damperPosition   Float?   @map("damper_position")
+  machineStatus    String?  @map("machine_status")
+  totalRunTime     Float?   @map("total_run_time")
+  mode             String?
+  totalKwh         Float?   @map("total_kwh")
+  receivedAt       DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  receivedMs       BigInt?  @map("received_ms")
+
+  @@index([id(sort: Desc)], map: "readings_id_desc_idx")
+  @@index([receivedAt(sort: Desc)], map: "readings_received_at_idx")
+  @@map("readings")
 }

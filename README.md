@@ -141,7 +141,7 @@ Topic: `sensors/h2/demo`
 }
 ```
 
-## Config   mqttstest/data/
+## Config
 
 Edit `.env` (see `.env.example`):
 
@@ -151,6 +151,7 @@ Edit `.env` (see `.env.example`):
 - Username `HQ` + password in `.env` / Render Environment (never commit the password)
 - App port: `PORT=3000`
 - Full MQTT notes: **[MQTT.md](./MQTT.md)**
+- Optional Postgres tooling: `prisma/schema.prisma` (`npm run prisma:generate` / `prisma:studio`)
 
 ## Domain docs (`novatrixiot.in`)
 
